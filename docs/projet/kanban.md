@@ -5,8 +5,20 @@ Ce document suit l'avancement des tâches pour l'implémentation du projet **per
 - **En cours** : Tâches en cours d'implémentation.
 - **En revue** : Tâches prêtes pour une revue ou des tests.
 - **Terminé** : Tâches validées.
-- **Annulé** : Tâches abandonnées (remplacées par une solution existante ou rendues inutiles).
 
+## Structure du kanban
+
+- **EPICs** : ensemble des tâches de chaque étape du peojet avec identifiant et nom de la tâche, et dépendance aux autres tâches
+- **Tableau** : colonnes en id uniquement — chaque cellule ne contient que l'identifiant
+  (`Tn.n`) ; la description de la tâche figurent en « Description des tâches » ci-dessous.
+- **Description des tâches** : entrées triées par ordre numérique d'identifiant ; chaque entrée =
+  id, nom, objetif, livrables, critères d'acceptaton et dépendances déclarées **uniquement sur la tâche dépendante**
+  (`Dépend de : #TSKnn`).
+- **Fiche de tâche** : le détail (analyse, décisions, journal, historique et date de passage en
+  Terminé) est consigné **uniquement** dans `docs/projet/tasks/Tn.n_*.md`, créée au passage en
+  En cours.
+- Une tâche ne passe en **En cours** que si ses dépendances sont en **En revue** ou **Terminé**.
+- **Terminé** = validée par l'utilisateur (tests exécutés + revue).
 
 ---
 
@@ -137,9 +149,6 @@ T2.1
 T2.2
 T2.3
 T2.4
-
-
-## Annulé
 
 
 ---

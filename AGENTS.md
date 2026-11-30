@@ -1,189 +1,73 @@
-# Guide pour les Agents (AGENTS.md)
+# AGENTS.md — personalDocAgent
 
-Ce fichier décrit la **méthode de travail** à suivre pour contribuer au projet **personalDocAgent**.
-Il est automatiquement chargé à chaque séance, mais **aucune action structurante n'est déclenchée sans demande explicite** de l'utilisateur.
+Règles de travail pour tout agent IA intervenant sur ce dépôt.
 
----
+## Vue d'ensemble
 
-## **1. Reprise de contexte à chaque séance**
-### **Étapes automatiques (sans initiative de l'agent)**
-À chaque début de séance, l'agent **recharge automatiquement** les fichiers clés suivants pour reprendre le contexte :
-1. **`docs/design/conception.md`** pour reprendre connaissance du schéma de conception du projet.
-2. **`docs/design/modèleDonnées.mmd`** pour reprendre connaissance du modèle de données du projet.
-3. **`docs/design/modèleTraitement.mmd`** pour reprendre connaissance du modèle de traitement du projet.
-4. **`SESSIONS.md`** : pour reprendre connaissance des **actions, décisions et blocages** des séances précédentes.
-5. **`docs/projet/kanban.md`** : pour reprendre connaissance du tableau des tâches.
+personalDocAgent est un agent personnel local de classification et d'interrogation documentaire :
+- Classification des documents stockés dans les dossiers autorisés selon un modèle de données,
+- Interrogations sur le corpus de documents classés.
 
 
-### **Étapes à suivre (sur initiative de l'utilisateur)**
-1. **Vérifier les derniers commits** (si modifications hors session).
-   - Exemple de demande :
-     ```markdown
-     Peux-tu lister les 5 derniers commits pour voir les changements récents ?
-     ```
-2. **Demander un résumé du contexte** :
-   - Exemple de demande :
-     ```markdown
-     Peux-tu me faire un résumé des tâches en cours et des décisions de conception clés ?
-     ```
+## Documentation de contexte
 
----
+Au début de chaque séance de travail, recharger dans le contexte (sans que cela dispense de relire la section ciblée au moment d'une modification) :
+1. `docs/design/conception.md` pour reprendre connaissance du schéma de conception du projet.
+2. `docs/design/modèleDonnées.mmd` pour reprendre connaissance du modèle de données du projet.
+3. `docs/design/modèleTraitement.mmd` pour reprendre connaissance du modèle de traitement du projet.
+4. `SESSIONS.md` : pour reprendre connaissance des actions, décisions et blocages des séances précédentes.
+5. `docs/projet/kanban.md` : pour reprendre connaissance du tableau des tâches.
 
-## **2. Workflow par tâche**
 
-### **Étape 1 : Choix de la tâche (sur initiative de l'utilisateur)**
-- **Action** : Identifier **la tâche explicitement demandée par l'utilisateur** dans `kanban.md` et la déplacer dans le bon paragraphe ("À faire", "En cours", "En revue", "Terminé").
-  - *L'agent ne choisit **jamais** automatiquement une tâche prioritaire, mais peut proposer une évaluation des priorités si l'utilisateur le demande.*
-- **Vérification** : S'assurer que ses dépendances sont terminées (ex : T1.3 avant T2.1) et vérifier s'il y a des dépendances éventuelles avec d'autres tâches.
-- **Exemple de demande** :
-  ```markdown
-  Peux-tu préparer le travail sur la tâche T2.1 du kanban ?
-  ```
-- **Exemple de proposition de priorisation (sur demande)** :
-  ```markdown
-  Quelles tâches me recommandes-tu de prioriser dans le kanban ?
-  ```
+## Suivi de projet
 
----
+- L'avancement est suivi dans `docs/projet/kanban.md` (tâches Tn.n, dépendances `→ #Tn.n` déclarées uniquement sur la tâche dépendante).
+- `docs/projet/kanban.md` est la source unique de vérité.
+- Format du kanban et règles de mise à jour (colonnes en id uniquement, décrites en « Description des tâches », contenu des actions et passage en Terminé consignés uniquement dans la fiche) : section « Structure du kanban » de `docs/projet/kanban.md`.
+- Le détail d'une tâche Tn.n (analyse, décisions, journal) est consigné dans `docs/projet/tasks/TSKn.n_*.md`, créé au passage en Doing.
+- Une tâche ne passe en Doing que si ses dépendances sont en Review ou en Done.
 
-### **Étape 2 : Planification (sur initiative de l'utilisateur)**
-- **Actions** :
-  1. Lire les spécifications associées à la tâche dans les sources suivantes :
-     - `docs/design/decisions_conception.md` (pour les choix techniques).
-     - `tests/plan_tests.md` (pour les tests associés).
-     - `SESSIONS.md` (pour les décisions passées).
-  2. Établir un **plan détaillé** avec :
-     - Sous-tâches (ex : "Créer le schéma Pydantic pour `mots_cles`").
-     - Fichiers à modifier.
-     - Tests associés (ex : TU-12 à TU-16 dans `plan_tests.md`).
-- **Exemple de demande** :
-  ```markdown
-  Peux-tu établir un plan détaillé pour la tâche T2.1 ?
-  ```
 
----
+## Méthode de travail (types de séances)
 
-### **Étape 3 : Implémentation (sur initiative de l'utilisateur)**
-- **Actions** :
-  1. Coder la fonctionnalité en respectant les **invariants** du projet.
-  2. Coder les **tests associés** (unitaires et/ou d'intégration).
-- **Exemple de demande** :
-  ```markdown
-  Peux-tu implémenter la tâche T2.1 en suivant le plan établi ?
-  ```
+Règle générale : toute action qui met à jour la base de code (séance d'implémentation ou non) peut être **commitée localement**, mais seuls les **push** (directement sur `dev`, sans PR) et les **PR** (passage `dev` → `main`, avec CI) sont effectués sur **instruction explicite** de l'utilisateur. Le merge de la PR reste à la charge de l'utilisateur.
 
----
+### Conception / re-conception
+- Échange conversationnel : analyse, propositions, décisions actées.
+- Livrables : notes de conception dans `docs/conception/` et mises à jour des specs `docs/specification/` si décision actée ; tâche créée dans `docs/projet/kanban.md` si besoin.
 
-### **Étape 4 : Tests et itérations (sur initiative de l'agent à la suite de l'étape 3)**
-- **Actions** :
-  1. Lancer les tests avec `pytest`.
-     - Exemple de commande :
-       ```bash
-       python -m pytest tests/unit/test_rechercher_jeux.py -v
-       ```
-  2. **Itérer en cas d’échec** :
-     - **1ère tentative** : Corriger directement.
-     - **2ème tentative** : vérifier les hypothèses et corriger.
-     - **3ème tentative** : **Arrêter** et documenter le blocage.
-- **Règle d'arrêt** : Si un test échoue à la troisième tentative, créer une entrée dans [`BLOCKERS.md`](BLOCKERS.md) et passer à une autre tâche.
+### Implémentation
+- 1/ Établir le plan d'implémentation avec l'utilisateur ; 2/ implémenter la tâche sélectionnée ; 3/ implémenter et exécuter les tests de validation.
+- Tout se fait sur la branche `dev`. Si la boucle implémentation/test dépasse 3 itérations sans satisfaire 100 % des tests : arrêter et établir l'état des lieux pour décision utilisateur. En cas d'ambiguïté, demander les compléments nécessaires.
+- Livrables : code + tests + docstrings, fiche `docs/projet/tasks/Tn.n_*.md`, kanban (Doing → Review après implémentation + tests, → Done après validation utilisateur).
 
----
+### Validation
+- Exécution des tests et revue des tâches en Review ; retours de l'utilisateur.
+- Livrables : résultats des tests consignés, kanban (Review → Done), correctifs éventuels.
 
-### **Étape 5 : Validation agent (sur initiative de l'agent à la suite de l'étape 4)**
-- **Actions** :
-  1. Valider que tous les tests passent et que les critères d'acceptation sont respectés.
-  2. Mettre à jour `docs/projet/kanban.md` (déplacer la tâche en **En revue**).
+### Explication / appropriation de la base de code
+- Réponses et explications pour le concepteur (celui qui veut s'approprier la base de code) : architecture, flux, patterns.
+- Livrable : aucun fichier modifié.
 
----
+### Re-documentation
+- Mise à jour de la documentation existante (`README.md`, `AGENTS.md`, `docs/`, `SESSIONS.md`) et création de nouveaux documents si nécessaire (ex. rétro-spécification technique).
+- Livrables : documents mis à jour ou créés.
 
-### **Étape 6 : Validation utilisateur (sur initiative de l'utilisateur)**
-- **Actions** :
-  1. Valider que tous les tests passent et que les critères d'acceptation sont respectés.
-  2. Mettre à jour `docs/projet/kanban.md` (déplacer la tâche en **Terminé**).
-  3. Commiter les changements avec un message explicite.
-  4. Reporter l'état du kanban sur le board personalDocAgent du service miro.com au moyen du connecteur MCP configuré.
-- **Exemple de demande** :
-  ```markdown
-  Peux-tu valider la tâche T2.1 et la déplacer en Terminé dans le kanban ?
-  Peux-tu faire un commit et pousser les changements sur le repository ?
-  ```
+### Fin de séance (tous types)
+- `SESSIONS.md` renseigné : contenu des travaux, problèmes rencontrés, choix actés.
+- Tout blocage non résolu en séance est consigné dans `BLOCKERS.md` (créé à la racine si absent).
 
----
 
-## **3. Règles supplémentaires**
-### **A. Documentation systématique (sur initiative de l'agent et éventuelle initiative complémentaire de l'utilisateur)**
-- Pour chaque tâche, créer un **fichier de suivi** dans `docs/tasks/` (ex : `T2.1_schémas_pydantic.md`).
-  ```markdown
-  # Tâche T2.1 : Schémas Pydantic
+## Vérifications attendues après chaque modification
 
-  ## Statut
-  - [X] Implémentation
-  - [ ] Tests unitaires
-  - [ ] Tests d'intégration
+1. `.venv/bin/python -m py_compile` sur chaque fichier modifié.
+2. `.venv/bin/python -m pyflakes src` (doit rester clean ; vérifié aussi en CI).
+3. Suite de tests complète (commande ci-dessus).
+4. Ne pas lancer l'application en tâche de fond pour tester : préférer les tests offscreen (voir single-instance).
 
-  ## Fichiers modifiés
-  - `src/contracts/rechercher_jeux.py`
 
-  ## Blocages
-  - Aucun.
-  ```
-- **Exemple de demande** :
-  ```markdown
-  Peux-tu créer un fichier de suivi pour la tâche T2.1 dans `docs/tasks/` ?
-  ```
+## CI (GitHub Actions)
 
----
-
-### **B. Gestion des blocages (sur initiative de l'agent à l'issue de l'étape 4)**
-- Si une tâche est bloquée :
-  1. Créer une entrée dans [`BLOCKERS.md`](BLOCKERS.md) :
-     ```markdown
-     # Blocages
-
-     ## T2.1 : Schémas Pydantic
-     - **Problème** : Le test TU-14 échoue car le champ `limite` n'est pas validé.
-     - **Tentatives** : 3/3.
-     - **Proposition** : Vérifier la documentation de Pydantic pour les `conint`.
-     ```
-  2. Passer à une autre tâche.
-- **Exemple de demande** :
-  ```markdown
-  Peux-tu documenter ce blocage dans `BLOCKERS.md` et passer à une autre tâche ?
-  ```
-
----
-
-### **C. Gestion des changements (sur initiative de l'utilisateur à l'issue de l'étape 5 ou durant l'étape 6)**
-- Ne jamais faire un commit, ni pousser un changement dans le repository sans demande explicite de l'utilisateur.
-
----
-
-## **4. Actions ponctuelles (hors workflow)**
-Les actions suivantes peuvent être demandées en séance **sans être référencées dans ce fichier** :
-- **Analyse/Revue** :
-  ```markdown
-  Peux-tu analyser la cohérence entre `src/core/search.py` et `docs/architecture/rechercher_jeux.md` ?
-  ```
-- **Corrections ponctuelles** :
-  ```markdown
-  Peux-tu corriger cette erreur de typage dans `src/contracts/rechercher_jeux.py` ?
-  ```
-- **Génération de documentation** :
-  ```markdown
-  Peux-tu générer un exemple de payload pour l'API `rechercher_jeux` ?
-  ```
-- **Autres demandes** :
-  ```markdown
-  Peux-tu me proposer une évaluation des priorités dans le kanban ?
-  ```
-
----
-
-## **5. Résumé des fichiers clés**
-| Fichier                  | Rôle                                                                                            |
-|--------------------------|-------------------------------------------------------------------------------------------------|
-| `SESSIONS.md`            | Journal des **actions, décisions et blocages** par séance. Utilisé pour la reprise de contexte. |
-| `docs/projet/kanban.md`  | Suivi des tâches (À faire → En cours → En revue → Terminé).                                     |
-| `tests/plan_tests.md`    | Plan de tests (TU, TI, TB) et couverture des critères d'acceptabilité.                          |
-| `docs/tasks/`            | Suivi détaillé par tâche (optionnel).                                                           |
-| `BLOCKERS.md`            | Liste des **blocages non résolus** (documentés après 3 échecs de test).                         |
+- Workflow : `.github/workflows/ci.yml`, déclenché sur `push` et `pull_request` vers `main` (plus `workflow_dispatch` pour un lancement manuel).
+- Étapes : `uv venv` + `uv sync --no-install-project --locked` (échoue si `uv.lock` est périmé : régénérer le lock avec `uv lock` à chaque changement de `pyproject.toml`), libs système Qt (apt), `compileall -q src`, `pyflakes src`, `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest tests/ -q`.
+- Le lint porte sur `src/` uniquement (`tests/` a des warnings pyflakes pré-existants, hors scope). Les tests Qt offscreen se skippent proprement si les libs Qt sont absentes.
