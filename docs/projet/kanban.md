@@ -227,7 +227,7 @@ T2.4
 
 ## T1.7 — Environnement de travail reproductible (licence, uv, CI)
 - **Objectif** : doter le dépôt d'une licence, d'un environnement de développement reproductible et d'une CI limitée à la fusion `dev` → `main`.
-- **Livrables** : `LICENSE` (AGPL-3.0) + champ `license` de `pyproject.toml` ; `.python-version` (version Python épinglée) + `uv.lock` (`uv lock`) + groupe `dev` (`pytest`, `pyflakes`) dans `pyproject.toml` ; `.github/workflows/ci.yml` déclenché uniquement sur `pull_request` vers `main` (fusion `dev` → `main`) + `workflow_dispatch` : `uv venv`, `uv sync --no-install-project --locked`, `compileall -q src`, `pyflakes src`, `PYTHONPATH=src pytest tests/ -q` ; `AGENTS.md` et `kanban.md` rendus cohérents avec l'état du dépôt ; `README.md`/`README.en.md` (installation uv, tests, licence) ; fiche `docs/tasks/T1.7_environnement_travail.md`.
+- **Livrables** : `LICENSE` (AGPL-3.0) + `NOTICE` (copyright) + champ `license` de `pyproject.toml` ; `.python-version` (version Python épinglée) + `uv.lock` (`uv lock`) + groupe `dev` (`pytest`, `pyflakes`) dans `pyproject.toml` ; `.github/workflows/ci.yml` déclenché uniquement sur `pull_request` vers `main` (fusion `dev` → `main`) + `workflow_dispatch` : `uv venv`, `uv sync --no-install-project --locked`, `compileall -q src`, `pyflakes src`, `PYTHONPATH=src pytest tests/ -q` ; `AGENTS.md` et `kanban.md` rendus cohérents avec l'état du dépôt ; `README.md`/`README.en.md` (installation uv, tests, badge et section licence) ; fiche `docs/tasks/T1.7_environnement_travail.md`.
 - **Critères d'acceptation** : `uv sync --locked` OK, `.venv/bin/python -m pyflakes src` clean, `.venv/bin/python -m pytest tests/ -q` vert, workflow CI valide et sans déclenchement sur `push`.
 - **Dépendances** : T1.1-T1.6.
 

@@ -63,7 +63,7 @@ Règle générale : toute action qui met à jour la base de code (séance d'impl
 - Gestion d'environnement avec **uv** : version de Python épinglée dans `.python-version`, dépendances verrouillées dans `uv.lock`, environnement virtuel `.venv/` (gitignoré).
 - Mise en place : `uv venv` puis `uv sync --locked` (installe le projet en éditable et le groupe `dev` : `pytest`, `pyflakes`).
 - Après chaque changement de `pyproject.toml` : régénérer le lock avec `uv lock` (la CI échoue sinon, `uv sync --locked`).
-- Licence : **AGPL-3.0** (fichier `LICENSE` à la racine, champ `license` de `pyproject.toml`).
+- Licence : **AGPL-3.0** (fichiers `LICENSE` et `NOTICE` à la racine, champ `license` de `pyproject.toml`).
 
 
 ## Vérifications attendues après chaque modification

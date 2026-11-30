@@ -10,6 +10,7 @@ Standards de codage : scripts, classes, méthodes et variables en anglais avec d
 
 ![Status: In development](https://img.shields.io/badge/Statut-En%20développement-orange)
 ![Python: 3.11+](https://img.shields.io/badge/Python-3.11+-blue.svg?logo=python)
+![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)
 
 ## Installation
 
@@ -106,7 +107,8 @@ uv run pytest -q
 - `.python-version` + `uv.lock` : environnement reproductible (uv)
 - `.github/workflows/` : CI (déclenchée uniquement sur les pull requests vers `main`)
 - `LICENSE` : licence AGPL-3.0
+- `NOTICE` : avis de copyright du projet
 
 ## Licence
 
-Ce projet est distribué sous licence **AGPL-3.0** — voir [LICENSE](LICENSE).
+Ce projet est distribué sous licence **AGPL-3.0** — voir [LICENSE](LICENSE) ; copyright (C) 2026 Moanova, voir [NOTICE](NOTICE).

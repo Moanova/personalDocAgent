@@ -10,6 +10,7 @@ Coding standards: scripts, classes, methods and variables in English with docstr
 
 ![Status: In development](https://img.shields.io/badge/Statut-En%20développement-orange)
 ![Python: 3.11+](https://img.shields.io/badge/Python-3.11+-blue.svg?logo=python)
+![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)
 
 ## Installation
 
@@ -106,7 +107,8 @@ uv run pytest -q
 - `.python-version` + `uv.lock` : reproducible environment (uv)
 - `.github/workflows/` : CI (triggered only on pull requests to `main`)
 - `LICENSE` : AGPL-3.0 license
+- `NOTICE` : project copyright notice
 
 ## License
 
-This project is licensed under **AGPL-3.0** — see [LICENSE](LICENSE).
+This project is licensed under **AGPL-3.0** — see [LICENSE](LICENSE); copyright (C) 2026 Moanova, see [NOTICE](NOTICE).

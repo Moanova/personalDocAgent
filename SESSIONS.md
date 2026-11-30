@@ -415,3 +415,19 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Validation utilisateur (revue de T1.7 et des tâches T3.1-T7.3 en En revue) ; PR `dev` → `main` avec CI sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-11-30 — Séance 22 : NOTICE + badge licence (suite T1.7)
+
+### Actions réalisées
+- **`NOTICE`** créé à la racine : `personalDocAgent` / Copyright (C) 2026 Moanova / renvoi vers `LICENSE` (AGPL-3.0-only, texte canonique conservé verbatim) — choix acté : le copyright du projet figure dans `NOTICE`, pas dans les en-têtes de scripts.
+- **Badge licence** ajouté dans `README.md` et `README.en.md` (à côté des badges existants) : `![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)` ; sections « Licence »/« License » et « Structure » mises à jour (lien vers `NOTICE`).
+- Cohérence : `AGENTS.md` (section Environnement de développement), `docs/projet/kanban.md` (livrables T1.7) et la fiche `docs/tasks/T1.7_environnement_travail.md` mis à jour.
+- Aucun code modifié ; `pyflakes src` clean et **121 tests** toujours verts. Commit + **push sur `dev`** (feu vert utilisateur en fin de séance).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Push effectué sur `dev` ; la PR `dev` → `main` (avec CI) reste à faire sur instruction explicite de l'utilisateur.
