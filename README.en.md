@@ -9,13 +9,18 @@ Design principles (detailed in `docs/conception/conception.md`, in French): sing
 Coding standards: scripts, classes, methods and variables in English with docstrings and a standard header; project documentation in French; `AGENTS.md` and `README.md` in French, this file is the English README.
 
 ![Status: In development](https://img.shields.io/badge/Statut-En%20développement-orange)
-![Python: 3.10+](https://img.shields.io/badge/Python-3.10+-blue.svg?logo=python)
+![Python: 3.11+](https://img.shields.io/badge/Python-3.11+-blue.svg?logo=python)
 
 ## Installation
 
+Prerequisite: [uv](https://docs.astral.sh/uv/) installed. The Python version is pinned in `.python-version` and dependencies are locked in `uv.lock`.
+
 ```bash
-pip install -e ".[dev]"
+uv venv
+uv sync --locked   # creates .venv/ and installs the project (editable) + the dev group (pytest, pyflakes)
 ```
+
+After any change to `pyproject.toml`, regenerate the lock file: `uv lock`.
 
 ## Usage
 
@@ -88,7 +93,7 @@ personaldocagent query   # interactive session
 ## Tests
 
 ```bash
-python -m pytest
+uv run pytest -q
 ```
 
 ## Structure
@@ -98,3 +103,10 @@ python -m pytest
 - `tests/` : unit (`unit/`) and integration (`integration/`) tests
 - `data/` : SQLite database and logs (gitignored)
 - `docs/` : design and project tracking (in French)
+- `.python-version` + `uv.lock` : reproducible environment (uv)
+- `.github/workflows/` : CI (triggered only on pull requests to `main`)
+- `LICENSE` : AGPL-3.0 license
+
+## License
+
+This project is licensed under **AGPL-3.0** — see [LICENSE](LICENSE).

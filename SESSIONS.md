@@ -387,3 +387,31 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Tests approfondis du mode interrogation par l'utilisateur ; relecture du code et demande éventuelle de renommage ; puis clôture P1.
+
+---
+
+## 2026-11-30 — Séance 21 : environnement de travail (T1.7 : licence AGPL-3.0, uv, CI) + cohérence AGENTS.md/kanban.md
+
+### Actions réalisées
+- **T1.7** (nouvelle tâche de l'EPIC E1, passée En revue après tests) : licence **AGPL-3.0** (`LICENSE` texte canonique + `license = "AGPL-3.0-only"` dans `pyproject.toml`) ; environnement **uv** (`.python-version` = 3.12, `uv.lock` généré par `uv lock`, groupe `dev` `pytest`+`pyflakes` déclaré en `[dependency-groups]`, en remplacement de `[project.optional-dependencies]`) ; **CI** `.github/workflows/ci.yml` déclenchée **uniquement** sur `pull_request` vers `main` (fusion `dev` → `main`) + `workflow_dispatch`, aucun trigger sur `push` — étapes : `uv venv`, `uv sync --no-install-project --locked`, `compileall -q src`, `pyflakes src`, `pytest tests/ -q`.
+- **Cohérence AGENTS.md** avec l'état du dépôt : chemins de contexte corrigés (`docs/conception/...` et non `docs/design/...`), fiches de tâches `docs/tasks/Tn.n_*.md` (et non `docs/projet/tasks/TSKn.n_*.md`), noms de colonnes alignés sur le kanban (En cours / En revue / Terminé), référence `docs/specification/` alignée sur `docs/conception/`, nouvelle section « Environnement de développement », section CI réécrite (trigger PR vers `main` uniquement, étapes réelles — mentions Qt/offscreen hors projet supprimées), commandes de vérification explicitées.
+- **Cohérence kanban.md** : « 4 colonnes » (et non 5), chemin des fiches `docs/tasks/Tn.n_*.md`, format des dépendances (`**Dépendances** : Tn.n`), tâche T1.7 ajoutée à E1 avec fiche `docs/tasks/T1.7_environnement_travail.md`.
+- **README.md / README.en.md** : installation via uv (`uv venv` + `uv sync --locked`), tests `uv run pytest -q`, badge Python 3.11+ (cohérent avec `requires-python = ">=3.11"`), sections Structure et Licence mises à jour.
+- **Correctifs** (trouvés à la mise en place de la CI) : (1) `tests/unit/test_config.py::test_loads_repo_config` échouait sur clone frais car `config/perimeter_access.yaml` est gitignoré — le test matérialise désormais la config du dépôt dans `tmp_path` depuis les YAML commités + `perimeter_access.yaml.exemple` ; (2) avec `uv sync --no-install-project --locked` (étape CI), les tests lançant `python -m personaldocagent` en sous-processus échouaient (src layout, projet non installé) — `pythonpath = ["src"]` dans `[tool.pytest.ini_options]` + `PYTHONPATH=src` sur l'étape pytest du workflow CI.
+
+### Décisions clés
+- CI limitée à la fusion `dev` → `main` (PR vers `main`) + lancement manuel, conformément à la demande ; aucun déclenchement sur `push`.
+- Gestion d'environnement 100 % uv : `uv.lock` commité, `.python-version` épinglé, groupe `dev` en `[dependency-groups]`.
+- Licence AGPL-3.0 (fichier `LICENSE` + champ `license` de `pyproject.toml` + section Licence des README).
+
+### Validation
+- `uv venv` + `uv sync --locked` OK ; `uv sync --no-install-project --locked` OK (étape CI) ; `uv lock --check` OK.
+- `.venv/bin/python -m compileall -q src` OK ; `.venv/bin/python -m pyflakes src` clean ; `.venv/bin/python -m pytest tests/ -q` → **121 tests passent**.
+- Workflow CI : YAML valide, triggers `pull_request` (branches `[main]`) + `workflow_dispatch` uniquement.
+- Commit local sur `dev` (push non demandé pour cette séance).
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Validation utilisateur (revue de T1.7 et des tâches T3.1-T7.3 en En revue) ; PR `dev` → `main` avec CI sur instruction explicite de l'utilisateur.

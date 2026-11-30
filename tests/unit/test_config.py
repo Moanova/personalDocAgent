@@ -8,14 +8,19 @@
 # -------------------------------------------------------------------
 """Unit tests for the YAML configuration loading."""
 
+import shutil
+
 import pytest
 
 from personaldocagent.config import load_config
 
 
-def test_loads_repo_config(config_dir):
+def test_loads_repo_config(config_dir, tmp_path):
     """The repository config loads with the expected routes and defaults."""
-    config = load_config(config_dir)
+    for path in config_dir.glob("*.yaml"):
+        shutil.copy(path, tmp_path / path.name)
+    shutil.copy(config_dir / "perimeter_access.yaml.exemple", tmp_path / "perimeter_access.yaml")
+    config = load_config(tmp_path)
     assert config.perimeter.follow_symlinks is False
     assert ".pdf" in config.routing.formats["ocr"]
     assert ".docx" in config.routing.formats["direct_read"]

@@ -1,6 +1,6 @@
 # Projet personalDocAgent
 
-Ce document suit l'avancement des tâches pour l'implémentation du projet **personalDocAgent**. Il est organisé en **5 colonnes** :
+Ce document suit l'avancement des tâches pour l'implémentation du projet **personalDocAgent**. Il est organisé en **4 colonnes** :
 - **À faire** : Tâches non commencées.
 - **En cours** : Tâches en cours d'implémentation.
 - **En revue** : Tâches prêtes pour une revue ou des tests.
@@ -8,14 +8,14 @@ Ce document suit l'avancement des tâches pour l'implémentation du projet **per
 
 ## Structure du kanban
 
-- **EPICs** : ensemble des tâches de chaque étape du peojet avec identifiant et nom de la tâche, et dépendance aux autres tâches
+- **EPICs** : ensemble des tâches de chaque étape du projet avec identifiant et nom de la tâche, et dépendance aux autres tâches
 - **Tableau** : colonnes en id uniquement — chaque cellule ne contient que l'identifiant
-  (`Tn.n`) ; la description de la tâche figurent en « Description des tâches » ci-dessous.
+  (`Tn.n`) ; la description de la tâche figure en « Description des tâches » ci-dessous.
 - **Description des tâches** : entrées triées par ordre numérique d'identifiant ; chaque entrée =
-  id, nom, objetif, livrables, critères d'acceptaton et dépendances déclarées **uniquement sur la tâche dépendante**
-  (`Dépend de : #TSKnn`).
+  id, nom, objetif, livrables, critères d'acceptation et dépendances déclarées **uniquement sur la tâche dépendante**
+  (`**Dépendances** : Tn.n`).
 - **Fiche de tâche** : le détail (analyse, décisions, journal, historique et date de passage en
-  Terminé) est consigné **uniquement** dans `docs/projet/tasks/Tn.n_*.md`, créée au passage en
+  Terminé) est consigné **uniquement** dans `docs/tasks/Tn.n_*.md`, créée au passage en
   En cours.
 - Une tâche ne passe en **En cours** que si ses dépendances sont en **En revue** ou **Terminé**.
 - **Terminé** = validée par l'utilisateur (tests exécutés + revue).
@@ -35,6 +35,7 @@ Fondations communes à tout le pipeline (cf. `docs/conception/conception.md`, §
 | T1.4 | Configuration externe (périmètre d'accès + table de routage) | T1.1 |
 | T1.5 | Contrats d'interface entre modules | T1.2, T1.3, T1.4 |
 | T1.6 | Alignement standards de codage | T1.1-T1.5 |
+| T1.7 | Environnement de travail reproductible (licence AGPL-3.0, uv.lock + .python-version, CI) | T1.1-T1.6 |
 
 
 ---
@@ -121,6 +122,7 @@ Recherche et question-réponse sur le fonds, distinct du pipeline par lots (cf. 
 
 
 ## En revue
+T1.7
 T3.1
 T3.2
 T3.3
@@ -222,6 +224,12 @@ T2.4
 - **Choix acté** : le schéma SQL (tables/colonnes) est anglicisé (`issuer`, `category`, `source_file`, `status`…) ; les équivalents français sont conservés entre parenthèses dans `docs/conception/conception.md` et `docs/conception/modèleDonnées.mmd`.
 - **Critères d'acceptation** : `python -m pytest` passe intégralement après renommage.
 - **Dépendances** : T1.1-T1.5.
+
+## T1.7 — Environnement de travail reproductible (licence, uv, CI)
+- **Objectif** : doter le dépôt d'une licence, d'un environnement de développement reproductible et d'une CI limitée à la fusion `dev` → `main`.
+- **Livrables** : `LICENSE` (AGPL-3.0) + champ `license` de `pyproject.toml` ; `.python-version` (version Python épinglée) + `uv.lock` (`uv lock`) + groupe `dev` (`pytest`, `pyflakes`) dans `pyproject.toml` ; `.github/workflows/ci.yml` déclenché uniquement sur `pull_request` vers `main` (fusion `dev` → `main`) + `workflow_dispatch` : `uv venv`, `uv sync --no-install-project --locked`, `compileall -q src`, `pyflakes src`, `PYTHONPATH=src pytest tests/ -q` ; `AGENTS.md` et `kanban.md` rendus cohérents avec l'état du dépôt ; `README.md`/`README.en.md` (installation uv, tests, licence) ; fiche `docs/tasks/T1.7_environnement_travail.md`.
+- **Critères d'acceptation** : `uv sync --locked` OK, `.venv/bin/python -m pyflakes src` clean, `.venv/bin/python -m pytest tests/ -q` vert, workflow CI valide et sans déclenchement sur `push`.
+- **Dépendances** : T1.1-T1.6.
 
 ## T2.1 — Voie lecture directe
 - **Objectif** : convertir en texte les formats lisibles sans appel API (cf. `conception.md` §5 : TXT, Markdown, HTML, DOCX, ODT).
