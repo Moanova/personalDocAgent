@@ -111,4 +111,4 @@ uv run pytest -q
 
 ## License
 
-This project is licensed under **AGPL-3.0** — see [LICENSE](LICENSE); copyright (C) 2026 Moanova, see [NOTICE](NOTICE).
+This project is licensed under **AGPL-3.0** — see [LICENSE](LICENSE); copyright (C) 2026 Thomas Soucheleau, see [NOTICE](NOTICE).
