@@ -37,7 +37,7 @@ Règle générale : toute action qui met à jour la base de code (séance d'impl
 - Livrables : notes de conception (et rétro-spécifications techniques éventuelles) dans `docs/conception/` ; tâche créée dans `docs/projet/kanban.md` si besoin.
 
 ### Implémentation
-- 1/ Établir le plan d'implémentation avec l'utilisateur ; 2/ implémenter la tâche sélectionnée ; 3/ implémenter et exécuter les tests de validation.
+- 1/ Établir le plan d'implémentation avec l'utilisateur ; 2/ implémenter les tests de la tâche sélectionnée ; 3/ implémenter la tâche sélectionnée ; 4/ exécuter les tests de validation.
 - Tout se fait sur la branche `dev`. Si la boucle implémentation/test dépasse 3 itérations sans satisfaire 100 % des tests : arrêter et établir l'état des lieux pour décision utilisateur. En cas d'ambiguïté, demander les compléments nécessaires.
 - Livrables : code + tests + docstrings, fiche `docs/tasks/Tn.n_*.md`, kanban (En cours → En revue après implémentation + tests, → Terminé après validation utilisateur).
 
