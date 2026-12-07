@@ -476,3 +476,19 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - L'utilisateur relance `pipeline --analyze` (avec `MISTRAL_API_KEY`) puis revérifie la base ; en cas d'échec de l'étape 2, les messages « Step 2 analysis: doc_id=N skipped (...) » sur stderr sont le premier indice.
+
+---
+
+## 2026-12-07 — Séance 25 : sémantique métier des colonnes/tables de `document` (séance d'explication)
+
+### Actions réalisées
+- **Séance d'explication uniquement — aucun fichier de code modifié.** Réponses aux questions sur la sémantique métier après test correct (`pipeline --analyze`) :
+  1. `dc_date` = date du document lui-même (distincte de `date_added`, date d'intégration) ; `dc_type` = genre du document (Facture, Relevé…) ; `dc_identifier` = identifiant externe/interne (n° de facture…) ; `dc_language` = langue du contenu ; `reference` = rattachement modèle sériel (n° de facture, période d'un relevé — cf. conception.md §2 « fiches sérielles »). À ce stade, seules `dc_format` (étape 1) et `dc_title` (étape 4) sont alimentées par le code ; les autres sont prévues au schéma/contrat (`DocumentRecord`) mais pas encore écrites.
+  2. `document_agent` vide = normal : table réservée aux éléments Dublin Core répétés creator/contributor pour les rôles autres que l'émission (destinataire, tiers mentionnés) — l'émission étant portée par `issuer_id` ; aucune étape actuelle ne l'alimente.
+  3. `document_subject` = mots-clés libres (dc:subject) produits par l'agent d'analyse à l'étape 2 (`keywords`, plafonnés par `max_keywords` de `analysis_policy.yaml`), écrits par `write_record()` (`INSERT OR IGNORE`), et utilisés par l'outil `search_documents(keyword=...)` en mode interrogation.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Suite des tests réels du mode interrogation ; clôture P1 sur validation utilisateur.
