@@ -119,6 +119,7 @@ Compléter les champs et tables non renseignés en l'état du code (`document` :
 | T8.1 | Remplissage des champs non renseignés de `document`/`issuer` et de la table `document_agent` (décision étape 1 formelle vs contrat étape 2 ; lien avec P2) | T3.1, T6.2 |
 | T8.2 | Reclassement en masse des documents (opération courante prévue par `conception.md` §3.5/§9.4 ; appui sur `category.active` et la catégorie « Non classé ») | T1.3, T6.1 |
 | T8.3 | Commande CLI de reprise ciblée (boucle E6 du `modèleTraitement.mmd` : relancer l'analyse des documents signalés par `pending_review()`) | T4.3, T6.3 |
+| T8.4 | Sécurisation du chargement de la config : épinglage par variable d'environnement + audit (journalisation déjà en place) | T1.4 |
 
 
 ---
@@ -129,6 +130,7 @@ Compléter les champs et tables non renseignés en l'état du code (`document` :
 T8.1
 T8.2
 T8.3
+T8.4
 
 ## En cours
 
@@ -374,3 +376,9 @@ T2.4
 - **Livrables** : `pipeline.py` — fonction de reprise (ex. `review_base(config_dir, base, client=None)`) qui boucle `pending_review` → `analyze` → `write_record` + rapprochement émetteur ; `cli.py` — commande dédiée (ex. `pipeline --review` ou sous-commande `review`) avec rapport (N documents retraités, encore en attente) ; tests unitaires + intégration (client fake) ; doc.
 - **Critères d'acceptation** : seuls les documents signalés sont ré-analysés (pas de ré-analyse du reste), opération idempotente (2e run = aucun retraitement si plus rien n'est en attente), rapport CLI cohérent avec `quality_report`, `pytest` vert.
 - **Dépendances** : T4.3, T6.3.
+
+## T8.4 — Sécurisation du chargement de la configuration
+- **Objectif** : prémunir l'application contre un détournement du périmètre d'accès via l'option `--config` (un config alternatif permettrait d'autoriser des dossiers exclus par la vraie config, et d'envoyer leur contenu à l'API Mistral). Livré en partie : **journalisation à chaque lancement** du répertoire de config invoqué + empreintes SHA-256 des YAML dans `data/config_usage.log` (`log_config_usage()`, commit 89fc92b). Reste à faire : mécanisme de **référence par variable d'environnement** (ex. `PERSONALDOCAGENT_CONFIG`) qui épingle le chemin de config — quand elle est définie, l'option `--config` est refusée explicitement ; ordre de résolution : variable d'environnement > `--config` > défaut `./config`.
+- **Livrables** : `cli.py` (résolution et refus), `config.py` si besoin, tests unitaires (variable définie → `--config` refusé et variable gagnante ; non définie → comportement inchangé ; journal toujours écrit), `README.md`/`README.en.md` (section sécurité : variable d'environnement, journal `data/config_usage.log`, limites — le périmètre reste une protection contre les accidents, la frontière réelle étant le compte utilisateur OS).
+- **Critères d'acceptation** : scénarios ci-dessus testés, `pytest` vert, journal `data/config_usage.log` écrit à chaque lancement quelle que soit la sous-commande.
+- **Dépendances** : T1.4.
