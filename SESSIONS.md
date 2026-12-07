@@ -508,3 +508,28 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Tests réels du mode interrogation ; clôture P1 sur validation utilisateur ; PR dev → main sur instruction explicite.
+
+---
+
+## 2026-12-07 — Séance 27 : validation + correctifs + cadrage des évolutions (clôture P1)
+
+### Actions réalisées
+- **Validation des travaux de la séance précédente et correctifs livrés** (commit `74c5a09`, poussé sur `dev`) : correction syntaxe `modèleDonnées.mmd` (alias entre crochets uniquement sur les déclarations d'entités, extrémités de relations nues), 5 docstrings ajoutées, externalisation des variables applicatives dans `config/agents.yaml` (`AgentsConfig`), renommage `--question` → `--ask`, langue de réponse query dans la config (`build_system_prompt(language)` + exemple dans le prompt). 122 tests verts.
+- **Séances d'appropriation (questions, diagnostic)** : état de la base après acquisition de 6 PDF (colonnes `dc_*`/tables filles vides = étape 0-1 seule ; `confidence` absente = base créée avant T6.1, migration idempotente d'`init_db`) ; sémantique métier des colonnes (`dc_date`, `dc_type`, `dc_identifier`, `dc_language`, `reference`, `document_agent`, `document_subject`) ; inventaire des tables/colonnes jamais renseignées (`document_agent` entière ; `document.dc_date/dc_type/dc_identifier/dc_language/dc_rights/reference` ; `issuer.linked_category` ; `status` constant `'active'`) ; étape 3 = nœuds E3A-E3C de `modèleTraitement.mmd` ; T6.3 = détection seule (`pending_review()` non câblée à une commande CLI).
+- **Évolutions demandées et livrées** : titres « Etape 3A/3B/3C » dans `modèleTraitement.mmd` (`a2af6e6`) ; `conception.md` §8 explicité sur P2 (schéma JSON par type, charge de maintenance, critère de décision sur documents réels) + choix acté « pas d'embeddings dans cette version » (`5b64f78`) ; **journalisation du config invoquée à chaque lancement** avec empreintes SHA-256 dans `data/config_usage.log` (`log_config_usage()`, `89fc92b`, 124 tests) ; kanban : **E8/T8.1** (champs non renseignés), **T8.2** (reclassement en masse), **T8.3** (commande CLI de reprise ciblée), **T8.4** (sécurisation config : épinglage par variable d'environnement `PERSONALDOCAGENT_CONFIG` à venir), **E9/T9.1** (UI Streamlit locale) ; passage de **T1.7 + T3.1–T7.3 de « En revue » à « Terminé »** (`e8bf7b8`) → **clôture du périmètre P1** (conception §8).
+
+### Décisions clés
+- Pas d'embeddings dans cette version (P2 parallèle écarté) ; P2 extraction typée tranchée ultérieurement sur résultats réels.
+- Sécurité config : `--config` surcharge bien le périmètre (risque de détournement vers l'API Mistral) ; pour l'app perso, journalisation (fait) + épinglage par variable d'environnement (T8.4) retenus ; Docker = bonne frontière seulement avec lanceur fixe (mounts RO, config embarquée, clé API dans le conteneur).
+- UI Streamlit (T9.1) : connexion SQLite ouverte/fermée à chaque opération (pas de cache), lancement local `127.0.0.1` uniquement, appels API Mistral en thread d'arrière-plan avec progression.
+
+### Validation
+- `.venv/bin/python -m py_compile` OK ; `pyflakes src` clean ; `.venv/bin/python -m pytest tests/ -q` → **124 tests passent** ; smoke CLI OK (`query --help` → `--ask`, `config_usage.log` écrit).
+- Validation utilisateur sur 6 PDF réels : `Issuers: 6 known, 0 pending`, `Quality: 6 document(s), 0 pending issuer(s), 0 low-confidence`.
+- Push sur `dev` effectué sur instruction explicite.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Reprendre les tâches « À faire » : T8.1–T8.4 (EPIC E8), T9.1 (EPIC E9) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
