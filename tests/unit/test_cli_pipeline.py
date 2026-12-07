@@ -8,13 +8,16 @@
 # -------------------------------------------------------------------
 """Unit tests for the pipeline CLI command (tasks T2.4/T3.2, TU-20 and TU-27 in tests/plan_tests.md)."""
 
+import shutil
 from pathlib import Path
 
 from personaldocagent.cli import main
 
+ROOT = Path(__file__).resolve().parents[2]
+
 
 def write_test_config(cfg: Path, root: Path) -> None:
-    """Write the three YAML configuration files (same keys as the repository config/)."""
+    """Write the YAML configuration files (same keys as the repository config/)."""
     cfg.mkdir(parents=True, exist_ok=True)
     (cfg / "perimeter_access.yaml").write_text(
         f"allowed_roots: ['{root}']\nexclusions: []\nfollow_symlinks: false\n",
@@ -31,6 +34,7 @@ def write_test_config(cfg: Path, root: Path) -> None:
         "max_keywords: 10\njson_naming_convention: snake_case\nauto_confidence_threshold: 0.9\n",
         encoding="utf-8",
     )
+    shutil.copy(ROOT / "config" / "agents.yaml", cfg / "agents.yaml")
 
 
 def test_cli_pipeline_runs_step0(tmp_path, monkeypatch, capsys):

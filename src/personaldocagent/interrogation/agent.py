@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : interrogation/agent.py
-# Version      : 0.2.1
-# Date         : 2026-11-12
+# Version      : 0.3.0
+# Date         : 2026-12-07
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
@@ -13,8 +13,9 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ..analysis import ANALYSIS_MODEL, _client
-from ..prompts.query import SYSTEM_PROMPT
+from ..analysis import _client
+from ..config import AgentsConfig
+from ..prompts.query import build_system_prompt
 from . import tools as query_tools
 
 MAX_TURNS = 10
@@ -143,22 +144,35 @@ def _log_query(question: str, answer: str, journal: Path = DEFAULT_QUERY_LOG) ->
         f.write(f"{stamp} | Q: {question}\n{stamp} | A: {answer}\n\n")
 
 
-def ask(question: str, history: list | None = None, conn: sqlite3.Connection | None = None, client=None) -> str:
+def ask(
+    question: str,
+    history: list | None = None,
+    conn: sqlite3.Connection | None = None,
+    client=None,
+    agents: AgentsConfig | None = None,
+) -> str:
     """Answer a question about the collection by orchestrating the read-only tools.
 
     The message history (list of dicts) is updated in place when provided; persist it with
-    save_history(). Returns the final assistant answer (anchored to doc_id + title).
+    save_history(). The model, the API key environment variable and the answer language come
+    from the agents configuration (defaults when not provided). Returns the final assistant
+    answer (anchored to doc_id + title).
     """
     if conn is None:
         raise ValueError("ask() requires an open database connection (conn)")
+    if agents is None:
+        agents = AgentsConfig()
     if client is None:
-        client = _client()
+        client = _client(agents.api_key_env)
     messages = history if history is not None else []
-    if not messages or messages[0].get("role") != "system":
-        messages.insert(0, {"role": "system", "content": SYSTEM_PROMPT})
+    system_message = {"role": "system", "content": build_system_prompt(agents.query_answer_language)}
+    if messages and messages[0].get("role") == "system":
+        messages[0] = system_message
+    else:
+        messages.insert(0, system_message)
     messages.append({"role": "user", "content": question})
     for _ in range(MAX_TURNS):
-        response = client.chat.complete(model=ANALYSIS_MODEL, messages=messages, tools=TOOL_SPECS)
+        response = client.chat.complete(model=agents.query_model, messages=messages, tools=TOOL_SPECS)
         message = response.choices[0].message
         tool_calls = getattr(message, "tool_calls", None)
         messages.append(

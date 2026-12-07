@@ -431,3 +431,32 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Push effectué sur `dev` ; la PR `dev` → `main` (avec CI) reste à faire sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-07 — Séance 23 : validation des travaux (retours de test utilisateur) + correctifs
+
+### Actions réalisées
+- **Correctif `docs/conception/modèleDonnées.mmd`** : erreur de syntaxe mermaid corrigée — les alias entre guillemets (`CATEGORY "categorie" ||--o{ ...`, `DOCUMENT }o--|| ISSUER "emetteur" : ...`) ne sont pas supportés par la grammaire ER (un alias n'est admis que sur la déclaration d'une entité, entre crochets) ; les 2 lignes de relations sont ramenées à des extrémités nues et les 9 blocs d'entités utilisent désormais `ENTITÉ["alias"]` (ex. `CATEGORY["categorie"]`). Les guillemets restants ne sont que des libellés de relations et des commentaires d'attributs (syntaxe valide).
+- **Docstrings manquantes ajoutées** (audit AST de `src/`, docstrings en anglais per T1.6) : `classification._load_node`, `classification._find_or_create`, `config._load_yaml`, `perimeter._is_excluded`, `perimeter._is_under_root`.
+- **Variables applicatives externalisées** dans un nouveau fichier `config/agents.yaml` (chargé strictement par `load_config`, nouvelle section `AgentsConfig` dans `config.py`) : `api_key_env` (MISTRAL_API_KEY), `ocr_model`, `analysis_model`, `query_model`, `query_answer_language`. Constantes supprimées de `analysis.py` (`ANALYSIS_MODEL`, `API_KEY_ENV`) et `acquisition/ocr.py` (`OCR_MODEL`, `API_KEY_ENV`) ; `_client(api_key_env)`, `analyze(..., agents, ...)`, `ocr.convert(path, agents, ...)`, `pipeline` passe `config.agents`, `interrogation/agent.ask(..., agents=...)`.
+- **Langue de réponse de l'agent d'interrogation déplacée dans la config** : `prompts/query.py` expose désormais `build_system_prompt(language)` (PROMPT_VERSION 2.0.0) ; la langue provient de `agents.query_answer_language` (défaut « French »). Un **exemple** question/réponse ancrée a été ajouté au prompt système (réponse à la question de pertinence : oui, un exemple court du format attendu [doc N - titre] renforce l'ancrage).
+- **CLI** : sous-option `--question` remplacée par `--ask` sur `query` (`cli.py` v0.8.0, `args.ask`) ; la branche `query` charge désormais la config (`--config`) pour alimenter l'agent.
+- **Tests** : helpers de config des tests complétés avec `agents.yaml` ; signatures mises à jour (`analyze` avec `AgentsConfig`, `convert` avec `AgentsConfig`, `_fake_analyze(..., agents=None, ...)`, monkeypatch `_client` avec args) ; TI-09 et TU query adaptés à `--ask` ; nouveau TU : langue/modèle du prompt query pilotés par `agents` (`test_answer_language_comes_from_agents_config`).
+- **Doc** : `README.md`/`README.en.md` (`--ask`, mention de `agents.yaml`), `docs/projet/kanban.md` (T7.3), `docs/tasks/T7.3_cli_query.md`, `tests/plan_tests.md` (TI-09).
+
+### Décisions clés
+- Un seul fichier `agents.yaml` regroupe accès API (nom de la variable d'environnement, jamais la clé), choix des modèles par étape agentique et langue de réponse de l'interrogation.
+- La langue du prompt d'analyse (anglais) est volontairement inchangée : les modèles Mistral sont multilingues et l'arbre de classification (libellés français) est fourni dans le prompt utilisateur ; l'anglais du prompt système ne pénalise ni la classification ni l'interrogation de documents français (réponse à la question 4 — pas de modification retenue).
+- `AgentsConfig` a des défauts identiques au `agents.yaml` livré (même pattern que les autres sections de config) ; le YAML reste la source de vérité à l'exécution via `load_config`.
+
+### Validation
+- `.venv/bin/python -m py_compile` sur les fichiers modifiés OK ; `.venv/bin/python -m pyflakes src` clean ; `.venv/bin/python -m pytest tests/ -q` → **122 tests passent** (121 + 1 nouveau).
+- Smoke : `python -m personaldocagent query --help` affiche `--ask` ; `build_system_prompt("French")` produit « Answer in French » + exemple.
+- Commit local sur `dev` (push non demandé pour cette séance).
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Revue utilisateur des correctifs ; PR `dev` → `main` (CI) sur instruction explicite ; clôture P1 (conception §8) après validation du mode interrogation.

@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : cli.py
-# Version      : 0.7.1
-# Date         : 2026-11-12
+# Version      : 0.8.0
+# Date         : 2026-12-07
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     query_parser = subcommands.add_parser("query", help="Query the collection in natural language.")
     query_parser.add_argument(
-        "--question",
+        "--ask",
         type=str,
         default=None,
         help="One-shot question; without it, an interactive REPL is started.",
@@ -108,14 +108,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "query":
+        from .config import load_config
         from .db.connection import connect
         from .interrogation.agent import DEFAULT_HISTORY_PATH, ask, load_history, save_history
 
+        agents = load_config(args.config).agents
         conn = connect(args.base)
         history = load_history(DEFAULT_HISTORY_PATH)
         try:
-            if args.question is not None:
-                print(ask(args.question, history=history, conn=conn))
+            if args.ask is not None:
+                print(ask(args.ask, history=history, conn=conn, agents=agents))
             else:
                 print("Interactive query mode (type 'exit' or 'quit', or Ctrl-D, to leave).")
                 while True:
@@ -129,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
                     if question.lower() in ("exit", "quit"):
                         break
                     try:
-                        print(ask(question, history=history, conn=conn))
+                        print(ask(question, history=history, conn=conn, agents=agents))
                     except Exception as exc:
                         print(f"Erreur: {exc}")
         finally:

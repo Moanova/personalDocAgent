@@ -13,9 +13,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from personaldocagent.acquisition.ocr import OCR_MODEL, convert, load_conversion, save_conversion
+from personaldocagent.acquisition.ocr import convert, load_conversion, save_conversion
+from personaldocagent.config import AgentsConfig
 from personaldocagent.contracts import AcquisitionResult
 from personaldocagent.db.connection import connect, init_db
+
+AGENTS = AgentsConfig()
+OCR_MODEL = AGENTS.ocr_model
 
 
 class _FakeClient:
@@ -74,7 +78,7 @@ def _result(text="Facture EDF mars 2026"):
 
 def test_convert_contract(pdf):
     """TU-09: AcquisitionResult fields, pages joined in index order."""
-    result = convert(pdf, client=_FakeClient())
+    result = convert(pdf, AGENTS, client=_FakeClient())
     assert result.route == "ocr"
     assert result.model == "mistral-ocr-latest"
     assert result.text == "page un\n\npage deux"
@@ -85,7 +89,7 @@ def test_convert_contract(pdf):
 def test_convert_uploads_then_processes(pdf):
     """TU-10: files.upload(purpose="ocr") before ocr.process with the file_id and model."""
     client = _FakeClient()
-    convert(pdf, client=client)
+    convert(pdf, AGENTS, client=client)
     assert [call[0] for call in client.calls] == ["upload", "process"]
     _, upload_file, purpose = client.calls[0]
     assert purpose == "ocr"
@@ -101,7 +105,7 @@ def test_convert_api_error_wrapped(pdf):
     client = _FakeClient()
     client.raise_exc = RuntimeError("API down")
     with pytest.raises(ValueError, match="OCR conversion failed"):
-        convert(pdf, client=client)
+        convert(pdf, AGENTS, client=client)
 
 
 def test_save_and_load_conversion_idempotent(conn):
@@ -127,4 +131,4 @@ def test_missing_api_key_raises_without_network(pdf, monkeypatch):
     """TU-14: MISTRAL_API_KEY unset -> explicit RuntimeError, no client built."""
     monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
     with pytest.raises(RuntimeError, match="MISTRAL_API_KEY"):
-        convert(pdf)
+        convert(pdf, AGENTS)

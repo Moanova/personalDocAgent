@@ -10,8 +10,8 @@
 
 from pathlib import Path
 
-from personaldocagent.acquisition.ocr import OCR_MODEL, load_conversion, save_conversion
-from personaldocagent.config import AnalysisPolicy, Config, PerimeterConfig, RoutingConfig
+from personaldocagent.acquisition.ocr import load_conversion, save_conversion
+from personaldocagent.config import AgentsConfig, AnalysisPolicy, Config, PerimeterConfig, RoutingConfig
 from personaldocagent.contracts import AcquisitionResult
 from personaldocagent.db.connection import connect, init_db
 from personaldocagent.routing import run_step0_checks
@@ -50,12 +50,12 @@ def test_ocr_route_and_conversion_persistence(tmp_path):
             source_file=str(target.resolve()),
             route="ocr",
             text="Relevé bancaire janvier 2026",
-            model=OCR_MODEL,
+            model=AgentsConfig().ocr_model,
             conversion_date="2026-11-12T10:00:00+00:00",
         )
         assert save_conversion(conn, 1, result) is True
         assert save_conversion(conn, 1, result) is False
-        assert load_conversion(conn, 1, OCR_MODEL) == "Relevé bancaire janvier 2026"
+        assert load_conversion(conn, 1, AgentsConfig().ocr_model) == "Relevé bancaire janvier 2026"
         row = conn.execute(
             "SELECT rowid FROM conversion_fts WHERE conversion_fts MATCH 'bancaire'"
         ).fetchone()

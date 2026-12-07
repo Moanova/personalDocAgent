@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : acquisition/ocr.py
-# Version      : 0.2.0
-# Date         : 2026-11-12
+# Version      : 0.3.0
+# Date         : 2026-12-07
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
@@ -13,34 +13,35 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ..config import AgentsConfig
 from ..contracts import AcquisitionResult
 
-OCR_MODEL = "mistral-ocr-latest"
-API_KEY_ENV = "MISTRAL_API_KEY"
 
-
-def _client():
-    """Build a Mistral client from the MISTRAL_API_KEY environment variable (lazy, no network call here)."""
+def _client(api_key_env: str):
+    """Build a Mistral client from the given environment variable (lazy, no network call here)."""
     from mistralai.client import Mistral
 
-    api_key = os.environ.get(API_KEY_ENV)
+    api_key = os.environ.get(api_key_env)
     if not api_key:
-        raise RuntimeError(f"{API_KEY_ENV} is not set: cannot call the Mistral OCR API")
+        raise RuntimeError(f"{api_key_env} is not set: cannot call the Mistral OCR API")
     return Mistral(api_key=api_key)
 
 
-def convert(path: Path, client=None) -> AcquisitionResult:
-    """Convert a PDF or image to structured Markdown via the Mistral OCR API."""
+def convert(path: Path, agents: AgentsConfig, client=None) -> AcquisitionResult:
+    """Convert a PDF or image to structured Markdown via the Mistral OCR API.
+
+    The model and the API key environment variable come from the agents configuration.
+    """
     path = Path(path)
     if client is None:
-        client = _client()
+        client = _client(agents.api_key_env)
     try:
         uploaded = client.files.upload(
             file={"file_name": path.name, "content": path.read_bytes()},
             purpose="ocr",
         )
         response = client.ocr.process(
-            model=OCR_MODEL,
+            model=agents.ocr_model,
             document={"type": "file", "file_id": uploaded.id},
         )
         pages = sorted(response.pages, key=lambda page: page.index)
@@ -51,7 +52,7 @@ def convert(path: Path, client=None) -> AcquisitionResult:
         source_file=str(path.resolve()),
         route="ocr",
         text=text,
-        model=OCR_MODEL,
+        model=agents.ocr_model,
         conversion_date=datetime.now(timezone.utc).isoformat(),
     )
 

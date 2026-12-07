@@ -14,11 +14,12 @@ from types import SimpleNamespace
 import pytest
 
 from personaldocagent.analysis import analyze, category_ids_from_export, is_active_category
-from personaldocagent.config import AnalysisPolicy
+from personaldocagent.config import AgentsConfig, AnalysisPolicy
 from personaldocagent.db.connection import connect, init_db
 
 CATEGORIES = "1: Identité et famille\n2: Administratif\n  3: Factures\n"
 POLICY = AnalysisPolicy(max_keywords=10, json_naming_convention="snake_case", auto_confidence_threshold=0.9)
+AGENTS = AgentsConfig()
 
 VALID_PAYLOAD = {
     "category_id": 3,
@@ -47,7 +48,7 @@ class _FakeClient:
 
 def test_analyze_happy_path():
     """TU-28: valid JSON payload -> complete AnalysisRecord."""
-    record = analyze("Facture EDF mars 2026, montant 123,45 EUR", CATEGORIES, POLICY, client=_FakeClient(VALID_PAYLOAD))
+    record = analyze("Facture EDF mars 2026, montant 123,45 EUR", CATEGORIES, POLICY, AGENTS, client=_FakeClient(VALID_PAYLOAD))
     assert record.category_id == 3
     assert record.issuer_candidate == "EDF"
     assert record.keywords == ["facture", "énergie"]
@@ -60,27 +61,27 @@ def test_analyze_too_many_keywords_rejected():
     """TU-29: more keywords than policy.max_keywords -> ValueError."""
     payload = {**VALID_PAYLOAD, "keywords": [f"k{i}" for i in range(11)]}
     with pytest.raises(ValueError, match="keywords"):
-        analyze("texte", CATEGORIES, POLICY, client=_FakeClient(payload))
+        analyze("texte", CATEGORIES, POLICY, AGENTS, client=_FakeClient(payload))
 
 
 def test_analyze_unknown_category_rejected():
     """TU-30: category_id outside the tree export -> ValueError (constrained choice)."""
     payload = {**VALID_PAYLOAD, "category_id": 99}
     with pytest.raises(ValueError, match="not in the classification tree"):
-        analyze("texte", CATEGORIES, POLICY, client=_FakeClient(payload))
+        analyze("texte", CATEGORIES, POLICY, AGENTS, client=_FakeClient(payload))
 
 
 def test_analyze_non_snake_case_attribute_rejected():
     """TU-31: attribute key not in snake_case -> ValueError."""
     payload = {**VALID_PAYLOAD, "attributes": {"Montant": 123.45}}
     with pytest.raises(ValueError, match="snake_case"):
-        analyze("texte", CATEGORIES, POLICY, client=_FakeClient(payload))
+        analyze("texte", CATEGORIES, POLICY, AGENTS, client=_FakeClient(payload))
 
 
 def test_analyze_prompt_contains_tree_and_policy():
     """TU-32: the prompt sent to the model contains the flat tree, max_keywords and the convention."""
     client = _FakeClient(VALID_PAYLOAD)
-    analyze("texte", CATEGORIES, POLICY, client=client)
+    analyze("texte", CATEGORIES, POLICY, AGENTS, client=client)
     call = client.calls[0]
     assert call["model"] == "mistral-large-latest"
     assert call["response_format"] == {"type": "json_object"}
@@ -96,19 +97,19 @@ def test_analyze_prompt_contains_tree_and_policy():
 def test_analyze_bad_confidence_or_invalid_json_rejected():
     """TU-33: confidence out of [0,1] or invalid JSON -> ValueError."""
     with pytest.raises(ValueError, match="confidence"):
-        analyze("texte", CATEGORIES, POLICY, client=_FakeClient({**VALID_PAYLOAD, "confidence": 1.5}))
+        analyze("texte", CATEGORIES, POLICY, AGENTS, client=_FakeClient({**VALID_PAYLOAD, "confidence": 1.5}))
     with pytest.raises(ValueError, match="content preview"):
-        analyze("texte", CATEGORIES, POLICY, client=_FakeClient("not json at all"))
+        analyze("texte", CATEGORIES, POLICY, AGENTS, client=_FakeClient("not json at all"))
 
 
 def test_analyze_accepts_chunked_content():
     """TU-39: model content as a list of chunks (SDK 3.x shape: dicts or TextChunk) is joined before json.loads."""
     payload_text = json.dumps(VALID_PAYLOAD)
     as_dicts = [{"type": "text", "text": payload_text[:20]}, {"type": "text", "text": payload_text[20:]}]
-    record = analyze("texte", CATEGORIES, POLICY, client=_FakeClient(as_dicts))
+    record = analyze("texte", CATEGORIES, POLICY, AGENTS, client=_FakeClient(as_dicts))
     assert record.category_id == 3
     as_objects = [SimpleNamespace(type="text", text=payload_text)]
-    record = analyze("texte", CATEGORIES, POLICY, client=_FakeClient(as_objects))
+    record = analyze("texte", CATEGORIES, POLICY, AGENTS, client=_FakeClient(as_objects))
     assert record.issuer_candidate == "EDF"
 
 

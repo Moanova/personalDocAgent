@@ -55,11 +55,13 @@ def _glob_to_regex(pattern: str) -> re.Pattern:
 
 
 def _is_excluded(canonical: Path, exclusions: list[str]) -> bool:
+    """Is the canonical path matched by any exclusion glob pattern?"""
     text = canonical.as_posix()
     return any(_glob_to_regex(pattern).match(text) for pattern in exclusions)
 
 
 def _is_under_root(canonical: Path, root: str) -> bool:
+    """Is the canonical path strictly under the (resolved) allowed root?"""
     try:
         canonical.relative_to(Path(root).resolve())
         return True

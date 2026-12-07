@@ -90,4 +90,4 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | TU-50 | T7.2 | `ask` avec client fake : tool_call → dispatch → réponse finale ancrée (doc_id + titre) | `tests/unit/test_query_agent.py` |
 | TU-51 | T7.2 | Historique persisté/rechargé (JSON) + journal des requêtes | `tests/unit/test_query_agent.py` |
 | TU-52 | T7.2 | tool inconnu / arguments invalides → erreur gérée, boucle interrompue proprement | `tests/unit/test_query_agent.py` |
-| TI-09 | T7.3 | CLI `query --question` avec client fake sur base seedée → réponse ancrée ; REPL hors scope test | `tests/integration/test_query_cli.py` |
+| TI-09 | T7.3 | CLI `query --ask` avec client fake sur base seedée → réponse ancrée ; REPL hors scope test | `tests/integration/test_query_cli.py` |

@@ -8,10 +8,13 @@
 # -------------------------------------------------------------------
 """End-to-end integration test for steps 0-1 (task T3.3, TI-05 in tests/plan_tests.md)."""
 
+import shutil
 from pathlib import Path
 
 from personaldocagent.cli import main
 from personaldocagent.db.connection import connect
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def _write_config(cfg: Path, root: Path) -> None:
@@ -31,6 +34,7 @@ def _write_config(cfg: Path, root: Path) -> None:
         "max_keywords: 10\njson_naming_convention: snake_case\nauto_confidence_threshold: 0.9\n",
         encoding="utf-8",
     )
+    shutil.copy(ROOT / "config" / "agents.yaml", cfg / "agents.yaml")
 
 
 def test_pipeline_end_to_end_persists_and_is_idempotent(tmp_path, monkeypatch, capsys):

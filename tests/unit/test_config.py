@@ -26,6 +26,11 @@ def test_loads_repo_config(config_dir, tmp_path):
     assert ".docx" in config.routing.formats["direct_read"]
     assert config.routing.default_route == "reject"
     assert config.policy.max_keywords > 0
+    assert config.agents.api_key_env == "MISTRAL_API_KEY"
+    assert config.agents.analysis_model
+    assert config.agents.ocr_model
+    assert config.agents.query_model
+    assert config.agents.query_answer_language
 
 
 def test_missing_files_raise_file_not_found(tmp_path):
@@ -39,5 +44,6 @@ def test_unknown_field_is_rejected(tmp_path):
     (tmp_path / "perimeter_access.yaml").write_text("unknown_field: 1\n", encoding="utf-8")
     (tmp_path / "routing.yaml").write_text("{}\n", encoding="utf-8")
     (tmp_path / "analysis_policy.yaml").write_text("{}\n", encoding="utf-8")
+    (tmp_path / "agents.yaml").write_text("{}\n", encoding="utf-8")
     with pytest.raises(TypeError):
         load_config(tmp_path)

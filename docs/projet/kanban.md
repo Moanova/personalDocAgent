@@ -108,7 +108,7 @@ Recherche et question-réponse sur le fonds, distinct du pipeline par lots (cf. 
 |---|---|---|
 | T7.1 | `interrogation/tools.py` v0.2.0 : les 4 outils lecture seule (SQL/FTS5/whitelist JSON) | T1.2, T1.5, T3.1, T6.1 |
 | T7.2 | `interrogation/agent.py` v0.2.0 : boucle `ask()` (function calling, historique local persistable, prompt d'ancrage, journal), client injectable | T7.1, T4.1 |
-| T7.3 | CLI `query` (`--question` one-shot + REPL interactif) + tests ; `test_cli.py` mis à jour (query n'est plus `NotImplementedError`) | T7.2, T2.4 |
+| T7.3 | CLI `query` (`--ask` one-shot + REPL interactif) + tests ; `test_cli.py` mis à jour (query n'est plus `NotImplementedError`) | T7.2, T2.4 |
 
 
 ---
@@ -340,7 +340,7 @@ T2.4
 - **Dépendances** : T7.1, T4.1.
 
 ## T7.3 — CLI `query`
-- **Objectif** : rendre la commande `query` fonctionnelle (one-shot `--question "..."` + REPL interactif sans argument).
+- **Objectif** : rendre la commande `query` fonctionnelle (one-shot `--ask "..."` + REPL interactif sans argument).
 - **Livrables** : `cli.py` v0.7.0 — branche `query` (charge config/base, client paresseux, boucle REPL ou one-shot, historique persistée dans `data/query_history.json`) ; `tests/unit/test_cli.py` mis à jour (`query` n'est plus `NotImplementedError`).
-- **Critères d'acceptation** : TI-09 (CLI query avec client fake sur base seedée) ; `python -m personaldocagent query --question "..."`.
+- **Critères d'acceptation** : TI-09 (CLI query avec client fake sur base seedée) ; `python -m personaldocagent query --ask "..."`.
 - **Dépendances** : T7.2, T2.4.

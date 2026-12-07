@@ -1,0 +1,16 @@
+# -------------------------------------------------------------------
+# Application  : personalDocAgent
+# Script       : agents.yaml
+# Version      : 0.1.0
+# Date         : 2026-12-07
+# Design       : TSC + Mistral Vibe
+# Build        : Mistral Vibe
+# -------------------------------------------------------------------
+# Agent settings: Mistral API access (name of the environment variable holding
+# the key, never the key itself), model choices per agent-driven step, and the
+# language the query agent must answer in.
+api_key_env: MISTRAL_API_KEY
+ocr_model: mistral-ocr-latest
+analysis_model: mistral-large-latest
+query_model: mistral-large-latest
+query_answer_language: French

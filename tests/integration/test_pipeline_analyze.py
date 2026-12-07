@@ -60,6 +60,7 @@ def _write_config(cfg: Path, root: Path) -> None:
         encoding="utf-8",
     )
     shutil.copy(ROOT / "config" / "classification.yaml", cfg / "classification.yaml")
+    shutil.copy(ROOT / "config" / "agents.yaml", cfg / "agents.yaml")
 
 
 def _corpus(tmp_path: Path) -> tuple[Path, Path]:

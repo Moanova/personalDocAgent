@@ -12,7 +12,7 @@ from datetime import datetime
 
 import pytest
 
-from personaldocagent.acquisition.ocr import OCR_MODEL
+from personaldocagent.config import AgentsConfig
 from personaldocagent.contracts import AcquisitionResult
 from personaldocagent.db.connection import connect, init_db
 from personaldocagent.pipeline import persist
@@ -26,7 +26,7 @@ def conn(tmp_path):
     c.close()
 
 
-def _acq(name="scan.pdf", text="Facture EDF mars 2026", model=OCR_MODEL, route="ocr"):
+def _acq(name="scan.pdf", text="Facture EDF mars 2026", model=AgentsConfig().ocr_model, route="ocr"):
     return AcquisitionResult(
         source_file=f"/collection/{name}",
         route=route,
@@ -54,7 +54,7 @@ def test_persist_writes_document_and_conversion(conn):
         "SELECT extracted_text, model FROM conversion WHERE doc_id = ?", (res.doc_id,)
     ).fetchone()
     assert conv["extracted_text"] == "Facture EDF mars 2026"
-    assert conv["model"] == OCR_MODEL
+    assert conv["model"] == AgentsConfig().ocr_model
 
 
 def test_persist_direct_read_model_fallback(conn):

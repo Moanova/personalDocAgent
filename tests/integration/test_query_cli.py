@@ -9,6 +9,7 @@
 """Integration test for the query CLI (task T7.3, TI-09 in tests/plan_tests.md)."""
 
 import json
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -16,6 +17,19 @@ import pytest
 
 from personaldocagent.cli import main
 from personaldocagent.db.connection import connect, init_db
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _write_config(cfg: Path) -> None:
+    """Write the YAML configuration files required by the query command (copied from config/)."""
+    cfg.mkdir(parents=True, exist_ok=True)
+    (cfg / "perimeter_access.yaml").write_text(
+        "allowed_roots: []\nexclusions: []\nfollow_symlinks: false\n", encoding="utf-8"
+    )
+    shutil.copy(ROOT / "config" / "routing.yaml", cfg / "routing.yaml")
+    shutil.copy(ROOT / "config" / "analysis_policy.yaml", cfg / "analysis_policy.yaml")
+    shutil.copy(ROOT / "config" / "agents.yaml", cfg / "agents.yaml")
 
 
 def _tool_call(tid: str, name: str, arguments: dict) -> SimpleNamespace:
@@ -63,16 +77,20 @@ def seeded_base(tmp_path):
 
 
 def test_query_one_shot_answers_with_doc_anchor(tmp_path, monkeypatch, capsys, seeded_base):
-    """TI-09: query --question on a seeded base, fake client -> anchored answer, history + journal written."""
+    """TI-09: query --ask on a seeded base, fake client -> anchored answer, history + journal written."""
     monkeypatch.chdir(tmp_path)
+    cfg = tmp_path / "config"
+    _write_config(cfg)
     client = _FakeClient(
         [
             _response(tool_calls=[_tool_call("c1", "search_fulltext", {"expression": "EDF"})]),
             _response(content="123,45 EUR [doc 1 - Facture EDF mars]."),
         ]
     )
-    monkeypatch.setattr("personaldocagent.interrogation.agent._client", lambda: client)
-    rc = main(["--base", str(seeded_base), "query", "--question", "Montant de la facture EDF ?"])
+    monkeypatch.setattr(
+        "personaldocagent.interrogation.agent._client", lambda *args, **kwargs: client
+    )
+    rc = main(["--config", str(cfg), "--base", str(seeded_base), "query", "--ask", "Montant de la facture EDF ?"])
     assert rc == 0
     out = capsys.readouterr().out
     assert "[doc 1 - Facture EDF mars]" in out

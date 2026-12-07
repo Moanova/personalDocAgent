@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : config.py
-# Version      : 0.1.0
-# Date         : 2026-11-11
+# Version      : 0.2.0
+# Date         : 2026-12-07
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
@@ -41,15 +41,28 @@ class AnalysisPolicy:
 
 
 @dataclass
+class AgentsConfig:
+    """Agent settings: API key environment variable, model choices, query answer language."""
+
+    api_key_env: str = "MISTRAL_API_KEY"
+    ocr_model: str = "mistral-ocr-latest"
+    analysis_model: str = "mistral-large-latest"
+    query_model: str = "mistral-large-latest"
+    query_answer_language: str = "French"
+
+
+@dataclass
 class Config:
     """Aggregate of all external configuration sections."""
 
     perimeter: PerimeterConfig
     routing: RoutingConfig
     policy: AnalysisPolicy
+    agents: AgentsConfig = field(default_factory=AgentsConfig)
 
 
 def _load_yaml(path: Path) -> dict:
+    """Read a YAML configuration file (empty dict if the file is empty); missing file is an error."""
     if not path.is_file():
         raise FileNotFoundError(f"Configuration file not found: {path}")
     with path.open("r", encoding="utf-8") as f:
@@ -62,8 +75,10 @@ def load_config(directory: Path) -> Config:
     perimeter = _load_yaml(directory / "perimeter_access.yaml")
     routing = _load_yaml(directory / "routing.yaml")
     policy = _load_yaml(directory / "analysis_policy.yaml")
+    agents = _load_yaml(directory / "agents.yaml")
     return Config(
         perimeter=PerimeterConfig(**perimeter),
         routing=RoutingConfig(**routing),
         policy=AnalysisPolicy(**policy),
+        agents=AgentsConfig(**agents),
     )

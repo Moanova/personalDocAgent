@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : pipeline.py
-# Version      : 0.6.0
-# Date         : 2026-11-12
+# Version      : 0.7.0
+# Date         : 2026-12-07
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
@@ -109,7 +109,7 @@ def acquire(
 ) -> list[AcquisitionResult]:
     """Step 0 acquisition over an allowed root: checks, route dispatch, rejections journalled."""
     if ocr_convert is None:
-        ocr_convert = ocr.convert
+        ocr_convert = lambda path: ocr.convert(path, config.agents)
     results = []
     for path in iter_allowed_files(root, config.perimeter):
         step0 = run_step0_checks(path, config, conn, journal)
@@ -247,7 +247,9 @@ def analyze_base(
         for row in rows:
             segments = chunk_text(row["extracted_text"])
             try:
-                record = analyze(segments[0] if segments else "", categories, config.policy, client)
+                record = analyze(
+                    segments[0] if segments else "", categories, config.policy, config.agents, client
+                )
                 if with_issuers and record.issuer_candidate:
                     match = match_issuer(conn, record.issuer_candidate)
                     resolved = resolve_issuer(

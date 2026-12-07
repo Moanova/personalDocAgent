@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : analysis.py
-# Version      : 0.2.3
-# Date         : 2026-11-12
+# Version      : 0.3.0
+# Date         : 2026-12-07
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
@@ -14,25 +14,22 @@ import re
 import sqlite3
 from functools import lru_cache
 
-from .config import AnalysisPolicy
+from .config import AgentsConfig, AnalysisPolicy
 from .contracts import AnalysisRecord
 from .prompts.analysis import SYSTEM_PROMPT, build_user_prompt
-
-ANALYSIS_MODEL = "mistral-large-latest"
-API_KEY_ENV = "MISTRAL_API_KEY"
 
 _SNAKE_CASE_KEY = re.compile(r"^[a-z][a-z0-9_]*$")
 _EXPORT_ID = re.compile(r"^\s*(\d+): ", re.MULTILINE)
 
 
 @lru_cache(maxsize=None)
-def _client():
-    """Build the Mistral client lazily from MISTRAL_API_KEY (memoized: built once per process)."""
+def _client(api_key_env: str):
+    """Build the Mistral client lazily from the given environment variable (memoized per variable name)."""
     from mistralai.client import Mistral
 
-    api_key = os.environ.get(API_KEY_ENV)
+    api_key = os.environ.get(api_key_env)
     if not api_key:
-        raise RuntimeError(f"{API_KEY_ENV} is not set: cannot call the Mistral API")
+        raise RuntimeError(f"{api_key_env} is not set: cannot call the Mistral API")
     return Mistral(api_key=api_key)
 
 
@@ -118,14 +115,19 @@ def _extract_json(raw: str):
         raise
 
 
-def analyze(text: str, categories: str, policy: AnalysisPolicy, client=None) -> AnalysisRecord:
-    """Analyze an extracted text: category, issuer candidate, keywords, summary, JSON attributes."""
+def analyze(
+    text: str, categories: str, policy: AnalysisPolicy, agents: AgentsConfig, client=None
+) -> AnalysisRecord:
+    """Analyze an extracted text: category, issuer candidate, keywords, summary, JSON attributes.
+
+    The model and the API key environment variable come from the agents configuration.
+    """
     if client is None:
-        client = _client()
+        client = _client(agents.api_key_env)
     user_prompt = build_user_prompt(categories, policy, text)
     try:
         response = client.chat.complete(
-            model=ANALYSIS_MODEL,
+            model=agents.analysis_model,
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": user_prompt},

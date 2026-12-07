@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from personaldocagent.acquisition.ocr import OCR_MODEL
+from personaldocagent.config import AgentsConfig
 from personaldocagent.config import AnalysisPolicy, Config, PerimeterConfig, RoutingConfig
 from personaldocagent.contracts import AcquisitionResult
 from personaldocagent.db.connection import connect, init_db
@@ -125,7 +125,7 @@ def test_acquire_dispatches_ocr_route_with_injected_converter(root, conn, journa
         source_file=str(pdf.resolve()),
         route="ocr",
         text="texte ocr",
-        model=OCR_MODEL,
+        model=AgentsConfig().ocr_model,
         conversion_date="2026-11-12T10:00:00+00:00",
     )
     calls = []

@@ -13,8 +13,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from personaldocagent.config import AgentsConfig
 from personaldocagent.db.connection import connect, init_db
 from personaldocagent.interrogation.agent import ask, load_history, save_history
+from personaldocagent.prompts.query import build_system_prompt
 
 
 def _tool_call(tid: str, name: str, arguments: dict) -> SimpleNamespace:
@@ -156,6 +158,21 @@ def test_tool_missing_argument_is_fed_back_to_the_model(conn, tmp_path, monkeypa
     assert answer == "Précise le numéro du document à lire."
     error = json.loads(history[3]["content"])["error"]
     assert "doc_id" in error
+
+
+def test_answer_language_comes_from_agents_config(conn, tmp_path, monkeypatch):
+    """The query system prompt language is driven by agents.query_answer_language (not hardcoded)."""
+    monkeypatch.chdir(tmp_path)
+    assert "Answer in French" in build_system_prompt("French")
+    assert "Answer in English" in build_system_prompt("English")
+    assert "Example:" in build_system_prompt("French")
+    client = FakeClient([_response(content="42 [doc 1 - Facture EDF mars].")])
+    history: list = []
+    agents = AgentsConfig(query_model="test-model", query_answer_language="English")
+    answer = ask("amount?", history=history, conn=conn, client=client, agents=agents)
+    assert answer == "42 [doc 1 - Facture EDF mars]."
+    assert client.calls[0]["model"] == "test-model"
+    assert "Answer in English" in history[0]["content"]
 
 
 def test_assistant_chunk_content_is_normalized_to_text(conn, tmp_path, monkeypatch):

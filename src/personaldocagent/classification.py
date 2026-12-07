@@ -28,6 +28,7 @@ def load_tree(conn: sqlite3.Connection, seed: Path) -> int:
 
 
 def _load_node(conn: sqlite3.Connection, node: dict, parent_id: int | None, depth: int) -> int:
+    """Recursively load one seed node and its children; return the number of active categories touched."""
     category_id = _find_or_create(conn, parent_id, node["label"], depth)
     total = 1
     for child in node.get("children") or []:
@@ -36,6 +37,7 @@ def _load_node(conn: sqlite3.Connection, node: dict, parent_id: int | None, dept
 
 
 def _find_or_create(conn: sqlite3.Connection, parent_id: int | None, label: str, depth: int) -> int:
+    """Find a category by (parent_id, label) and reactivate it, or insert it; return its category_id."""
     if parent_id is None:
         row = conn.execute(
             "SELECT category_id FROM category WHERE parent_id IS NULL AND label = ?",

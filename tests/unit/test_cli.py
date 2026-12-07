@@ -30,12 +30,12 @@ def test_unknown_command_is_rejected():
     assert exc.value.code != 0
 
 
-def test_query_help_lists_question_option(capsys):
-    """query is implemented: --help exits 0 and documents the --question option."""
+def test_query_help_lists_ask_option(capsys):
+    """query is implemented: --help exits 0 and documents the --ask option."""
     with pytest.raises(SystemExit) as exc:
         main(["query", "--help"])
     assert exc.value.code == 0
-    assert "--question" in capsys.readouterr().out
+    assert "--ask" in capsys.readouterr().out
 
 
 def test_init_db_creates_the_database(tmp_path):
