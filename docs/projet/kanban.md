@@ -117,6 +117,7 @@ Compléter les champs et tables non renseignés en l'état du code (`document` :
 | Tâche | Titre | Dépendances |
 |---|---|---|
 | T8.1 | Remplissage des champs non renseignés de `document`/`issuer` et de la table `document_agent` (décision étape 1 formelle vs contrat étape 2 ; lien avec P2) | T3.1, T6.2 |
+| T8.2 | Reclassement en masse des documents (opération courante prévue par `conception.md` §3.5/§9.4 ; appui sur `category.active` et la catégorie « Non classé ») | T1.3, T6.1 |
 
 
 ---
@@ -125,6 +126,7 @@ Compléter les champs et tables non renseignés en l'état du code (`document` :
 
 ## À faire
 T8.1
+T8.2
 
 ## En cours
 
@@ -358,3 +360,9 @@ T2.4
 - **Livrables** : décision tracée (compléter l'étape 1 « description formelle » et/ou élargir le contrat `AnalysisRecord` de l'étape 2 — cf. fiche T3.1 « dc_date renseignée plus tard par l'analyse E4 » vs périmètre livré de T4.1), code + tests, mise à jour de `conception.md` si la décision fait évoluer le périmètre.
 - **Critères d'acceptation** : chaque champ/table a un mode de remplissage implémenté et testé, ou un report explicite et tracé ; `pytest` vert.
 - **Dépendances** : T3.1, T6.2.
+
+## T8.2 — Reclassement en masse des documents
+- **Objectif** : doter l'application d'une opération de reclassement en masse, prévue comme « opération courante attendue » (`conception.md` §3.5) et « à prévoir » (§9.4) : reclasser en bloc les documents d'une catégorie vers une autre (ou vers « Non classé »), en s'appuyant sur `category.active` (fusion/renommage sans perte d'historique) et sur la table `document_category` (une catégorie principale par document, `is_primary`).
+- **Livrables** : fonction/commande de reclassement en masse (ex. `document` d'une catégorie source vers une catégorie cible, avec rapport des documents déplacés), tests unitaires + intégration, mise à jour de la doc si besoin.
+- **Critères d'acceptation** : reclassement idempotent, historique conservé (`classification_date` tracée), aucun document perdu (catégorie « Non classé » comme filet), `pytest` vert.
+- **Dépendances** : T1.3, T6.1.
