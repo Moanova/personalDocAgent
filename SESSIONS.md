@@ -460,3 +460,19 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Revue utilisateur des correctifs ; PR `dev` → `main` (CI) sur instruction explicite ; clôture P1 (conception §8) après validation du mode interrogation.
+
+---
+
+## 2026-12-07 — Séance 24 : diagnostic de l'état de la base après acquisition de 6 PDF (séance d'explication)
+
+### Actions réalisées
+- **Séance d'explication uniquement — aucun fichier de code modifié.** Diagnostic des retours de test utilisateur après `pipeline` sur 6 PDF :
+  1. Colonnes `dc_title`, `dc_date`, `dc_type`, `dc_identifier`, `dc_language`, `dc_rights`, `issuer_id`, `reference`, `attributes` vides et tables filles vides : comportement attendu si seule l'étape 0-1 a tourné (`pipeline` sans `--analyze`). `persist()` (pipeline.py:60) n'écrit que `source_file`, `date_added`, `status`, `dc_format` (+ ligne `conversion`) ; `dc_title`/`attributes`/`confidence` sont écrits par `write_record()` (pipeline.py:153), `issuer_id` par `analyze_base` (pipeline.py:260), et les tables `document_subject`/`document_description`/`document_category` uniquement par `write_record()` — le tout sous `pipeline --analyze`. `document_agent` et `reference` ne sont écrits par aucune étape du code actuel (réservés).
+  2. Colonne `confidence` absente de la base bien que présente dans `schema.sql` : `CREATE TABLE IF NOT EXISTS` n'altère jamais une table existante ; la colonne provient du CREATE (base fraîche) ou de la migration idempotente d'`init_db` (`ALTER TABLE document ADD COLUMN confidence REAL`, connection.py), exécutée à chaque `init-db`/`pipeline`. Base créée avant T6.1 et non réinitialisée depuis → relancer `personaldocagent init-db` (idempotent, sans perte) ajoute la colonne. Même avec la colonne, `confidence` reste NULL tant que l'étape 4 n'a pas tourné.
+- Aucun document indexé nécessaire pour le diagnostic (l'état dépend des étapes exécutées, pas du contenu).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- L'utilisateur relance `pipeline --analyze` (avec `MISTRAL_API_KEY`) puis revérifie la base ; en cas d'échec de l'étape 2, les messages « Step 2 analysis: doc_id=N skipped (...) » sur stderr sont le premier indice.
