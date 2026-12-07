@@ -122,6 +122,14 @@ Compléter les champs et tables non renseignés en l'état du code (`document` :
 | T8.4 | Sécurisation du chargement de la config : épinglage par variable d'environnement + audit (journalisation déjà en place) | T1.4 |
 
 
+## E9 — UI locale d'administration et d'utilisation (Streamlit)
+Interface simple en local (Streamlit) pour administrer et utiliser l'application : initialisation de la base, édition de la configuration, lancement du pipeline/analyse, interrogation en langage naturel, requêtes SQL prédéfinies en lecture seule. **Choix actés** : connexion SQLite ouverte/fermée à chaque opération (pas de cache Streamlit, pas de connexion globale entre les réexécutions) ; lancement en local uniquement (`127.0.0.1`, aucune exposition réseau) ; appels API Mistral en thread d'arrière-plan avec progression.
+
+| Tâche | Titre | Dépendances |
+|---|---|---|
+| T9.1 | UI Streamlit : init base, édition config, lancement analyse, chat d'interrogation, SQL prédéfinies | T4.3, T7.3, T8.4 |
+
+
 ---
 
 # Tableau du kanban
@@ -131,6 +139,7 @@ T8.1
 T8.2
 T8.3
 T8.4
+T9.1
 
 ## En cours
 
@@ -382,3 +391,10 @@ T2.4
 - **Livrables** : `cli.py` (résolution et refus), `config.py` si besoin, tests unitaires (variable définie → `--config` refusé et variable gagnante ; non définie → comportement inchangé ; journal toujours écrit), `README.md`/`README.en.md` (section sécurité : variable d'environnement, journal `data/config_usage.log`, limites — le périmètre reste une protection contre les accidents, la frontière réelle étant le compte utilisateur OS).
 - **Critères d'acceptation** : scénarios ci-dessus testés, `pytest` vert, journal `data/config_usage.log` écrit à chaque lancement quelle que soit la sous-commande.
 - **Dépendances** : T1.4.
+
+## T9.1 — UI Streamlit d'administration et d'utilisation
+- **Objectif** : fournir une UI simple, personnelle et locale (Streamlit) adossée aux points d'entrée existants : (1) initialisation de la base (`init_db`) ; (2) édition des fichiers YAML de la config — dans le respect de la config épinglée (T8.4), chaque modification étant tracée par les empreintes de `data/config_usage.log` ; (3) lancement du pipeline puis de l'analyse (`run` + `analyze_base(..., persist=True)`) ; (4) interrogation en langage naturel (chat `ask()`, historique `data/query_history.json`) ; (5) requêtes SQL prédéfinies (dictionnaire nom → `SELECT` en dur, connexion `mode=ro`).
+- **Choix actés** : connexion SQLite **ouverte et fermée à chaque opération** (aucun cache Streamlit, aucune connexion globale conservée entre les réexécutions du script) ; lancement **local uniquement** (`streamlit run app.py --server.address 127.0.0.1`, Streamlit n'ayant pas d'authentification native) ; appels bloquants à l'API Mistral (OCR/analyse) en **thread d'arrière-plan** avec barre de progression (`st.progress` + polling), l'UI ne devant pas se figer.
+- **Livrables** : `app.py` (une page, chaque fonction UI mappée 1:1 sur une fonction existante testée), dépendance `streamlit` ajoutée à `pyproject.toml` + `uv.lock` régénéré, `README.md`/`README.en.md` (lancement local), validation manuelle de l'UI (la logique métier reste couverte par les tests existants).
+- **Critères d'acceptation** : `streamlit run` en local ouvre l'UI et chaque action fonctionne sur un petit corpus ; aucune exposition réseau ; `pytest` vert.
+- **Dépendances** : T4.3, T7.3, T8.4.
