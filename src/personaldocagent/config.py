@@ -1,17 +1,21 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : config.py
-# Version      : 0.2.0
+# Version      : 0.2.1
 # Date         : 2026-12-07
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
 """Loading and validation of the external YAML configuration files."""
 
+import hashlib
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
+
+DEFAULT_CONFIG_LOG = Path("data") / "config_usage.log"
 
 
 @dataclass
@@ -67,6 +71,25 @@ def _load_yaml(path: Path) -> dict:
         raise FileNotFoundError(f"Configuration file not found: {path}")
     with path.open("r", encoding="utf-8") as f:
         return yaml.safe_load(f) or {}
+
+
+def log_config_usage(directory: Path, journal: Path = DEFAULT_CONFIG_LOG) -> None:
+    """Append a timestamped line recording the invoked config directory and the SHA-256 of each YAML file.
+
+    Audit trail for the file-system perimeter: the applied perimeter is the one of the loaded
+    configuration, so every launch logs which configuration was invoked. Never raises.
+    """
+    try:
+        directory = Path(directory).resolve()
+        journal = Path(journal)
+        journal.parent.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        files = sorted(directory.glob("*.yaml")) if directory.is_dir() else []
+        entries = [f"{p.name}:{hashlib.sha256(p.read_bytes()).hexdigest()[:16]}" for p in files]
+        with journal.open("a", encoding="utf-8") as f:
+            f.write(f"{stamp} | config={directory} | {' '.join(entries) or '<no yaml file>'}\n")
+    except OSError:
+        pass
 
 
 def load_config(directory: Path) -> Config:

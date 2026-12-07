@@ -1,7 +1,7 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : cli.py
-# Version      : 0.8.0
+# Version      : 0.8.1
 # Date         : 2026-12-07
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
@@ -50,6 +50,10 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     args = parser.parse_args(argv)
+
+    from .config import log_config_usage
+
+    log_config_usage(args.config)
 
     if args.command == "init-db":
         from .db.connection import init_db
