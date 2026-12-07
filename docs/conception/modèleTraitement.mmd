@@ -12,9 +12,9 @@ flowchart TD
         E1["Etape 1 - Description formelle<br/>titre, date, format, langue,<br/>identifiant interne et externe"]
         D1{"Duplicata<br/>en base ?"}
         D0{"Format<br/>accepté ?"}
-        E3A["Rapprochement émetteur<br/>recherche SQL exacte<br/>puis approximative (LIKE)"]
-        E3B{"Emetteur<br/>connu ?"}
-        E3C["File d'attente<br/>emetteurs non identifies,<br/>statut en attente"]
+        E3A["Etape 3A - Rapprochement émetteur<br/>recherche SQL exacte<br/>puis approximative (LIKE)"]
+        E3B{"Etape 3B - Emetteur<br/>connu ?"}
+        E3C["Etape 3C - File d'attente<br/>emetteurs non identifies,<br/>statut en attente"]
         E4["Etape 4 - Ecriture<br/>description, classement, sujets,<br/>resume, emetteur,<br/>avec date, source et confiance"]
         E5A["Creation de l'emetteur<br/>apres validation humaine<br/>ou automatisee selon reglage"]
         E6["Reprise ciblée<br/>documents a faible confiance<br/>ou en attente"]

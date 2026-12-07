@@ -111,12 +111,20 @@ Recherche et question-réponse sur le fonds, distinct du pipeline par lots (cf. 
 | T7.3 | CLI `query` (`--ask` one-shot + REPL interactif) + tests ; `test_cli.py` mis à jour (query n'est plus `NotImplementedError`) | T7.2, T2.4 |
 
 
+## E8 — Complément de la fiche documentaire et arbitrage P2
+Compléter les champs et tables non renseignés en l'état du code (`document` : `dc_date`, `dc_type`, `dc_identifier`, `dc_language`, `dc_rights`, `reference` ; `issuer.linked_category` ; table `document_agent`) et arbitrer le lien avec la priorité P2 de `conception.md` §8 (extraction typée). **Choix acté : pas de recherche sémantique par embeddings dans cette version du projet.**
+
+| Tâche | Titre | Dépendances |
+|---|---|---|
+| T8.1 | Remplissage des champs non renseignés de `document`/`issuer` et de la table `document_agent` (décision étape 1 formelle vs contrat étape 2 ; lien avec P2) | T3.1, T6.2 |
+
+
 ---
 
 # Tableau du kanban
 
 ## À faire
-
+T8.1
 
 ## En cours
 
@@ -344,3 +352,9 @@ T2.4
 - **Livrables** : `cli.py` v0.7.0 — branche `query` (charge config/base, client paresseux, boucle REPL ou one-shot, historique persistée dans `data/query_history.json`) ; `tests/unit/test_cli.py` mis à jour (`query` n'est plus `NotImplementedError`).
 - **Critères d'acceptation** : TI-09 (CLI query avec client fake sur base seedée) ; `python -m personaldocagent query --ask "..."`.
 - **Dépendances** : T7.2, T2.4.
+
+## T8.1 — Champs non renseignés de `document`/`issuer` et table `document_agent`
+- **Objectif** : décider puis implémenter le remplissage des colonnes et tables jamais renseignées en l'état du code — `document` : `dc_date`, `dc_type`, `dc_identifier`, `dc_language`, `dc_rights`, `reference` ; `issuer.linked_category` ; table `document_agent` (rôles creator/contributor hors émission : destinataire, tiers mentionnés, cf. `conception.md` §3.2) — et arbitrer le lien avec la priorité P2 de `conception.md` §8 (extraction typée par catégorie, ancrée sur `attributes`/`reference`). **Choix acté** : pas de recherche sémantique par embeddings (P2 parallèle) dans cette version du projet.
+- **Livrables** : décision tracée (compléter l'étape 1 « description formelle » et/ou élargir le contrat `AnalysisRecord` de l'étape 2 — cf. fiche T3.1 « dc_date renseignée plus tard par l'analyse E4 » vs périmètre livré de T4.1), code + tests, mise à jour de `conception.md` si la décision fait évoluer le périmètre.
+- **Critères d'acceptation** : chaque champ/table a un mode de remplissage implémenté et testé, ou un report explicite et tracé ; `pytest` vert.
+- **Dépendances** : T3.1, T6.2.
