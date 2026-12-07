@@ -492,3 +492,19 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Suite des tests réels du mode interrogation ; clôture P1 sur validation utilisateur.
+
+---
+
+## 2026-12-07 — Séance 26 : inventaire des tables/colonnes jamais renseignées + traces doc des décisions futures (explication)
+
+### Actions réalisées
+- **Séance d'explication uniquement — aucun fichier de code modifié.** Inventaire croisé schéma (`db/schema.sql`) × écritures SQL de `src/` :
+  - Table jamais écrite : `document_agent` (toutes colonnes).
+  - Colonnes jamais écrites : `document.dc_date`, `dc_type`, `dc_identifier`, `dc_language`, `dc_rights`, `reference` ; `issuer.linked_category` (paramètre existe mais toujours appelé avec None). Nuance : `document.status` n'est écrite qu'avec la valeur constante `'active'` (jamais `to_archive`/`to_destroy`). `conversion_fts` n'est alimentée que par triggers (by design).
+  - Traces doc des décisions futures : conception.md §3.2 (document_agent = rôles hors émission : destinataire, tiers), §3/§3bis (`reference` = millésime sériel ; `status` = cycle de vie alimentant tri et purges, « tri annuel = liste, jamais suppression »), §3.5/§9.4 (reclassement en masse, catégorie « Non classé »), §4 étape 2 + §3.7 (`issuer.linked_category` = catégories habituelles de l'émetteur pour le contexte agent), §8 P2 (extraction typée par schéma JSON ancrée sur `attributes`/`reference` ; embeddings avec table de vecteurs), §9.2 (extraction XML embarqué Factur-X/camt.053 via la table de routage), contrat `DocumentRecord` (champs dc_* / reference / agents prévus), kanban E3 (« champs issus de l'analyse agentique : titre, date, classement, résumé, émetteur »), SESSIONS.md séance 19 (point ouvert : élargir la whitelist de lecture query — `attributes`, `confidence`, sujets, catégories — non retenu pour l'instant). Adjacent : `pending_review()` (T6.3) existe mais n'est appelé par aucune commande (testé seulement).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Tests réels du mode interrogation ; clôture P1 sur validation utilisateur ; PR dev → main sur instruction explicite.
