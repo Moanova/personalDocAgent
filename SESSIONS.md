@@ -579,3 +579,17 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Suite des points D3–D8 de la fiche T8.1 ; décisions utilisateur ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 31 : clarification du statut de P2 vs D2 (séance d'explication + re-doc)
+
+### Actions réalisées
+- **Séance d'explication + re-documentation — aucun fichier de code modifié.** Correction actée par l'utilisateur : P2 extraction typée **n'est pas acté** (décision 2026-12-07, `conception.md` §8 / kanban T8.1 : tranché ultérieurement sur résultats réels ; pas d'embeddings dans cette version). La formulation « prérequis de P2 » était imprécise : D2 (`dc_type`) se justifie par son propre enjeu (filtre `dc_type` de `search_documents`), et ne serait l'ancrage de P2 que si celui-ci était retenu un jour.
+- **Fiche `docs/tasks/T8.1_champs_non_renseignes.md` clarifiée** (D2) : P2 non acté, pas une justification de D2.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Suite des points D3–D8 de la fiche T8.1 ; décisions utilisateur ; PR `dev` → `main` (CI) sur instruction explicite.
