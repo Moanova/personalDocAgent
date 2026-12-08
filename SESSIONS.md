@@ -647,3 +647,18 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Décision D2 puis D3–D8 ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 36 : décisions D1–D8 actées + plan d'implémentation T8.1 (conception)
+
+### Actions réalisées
+- **Fiche `docs/tasks/T8.1_champs_non_renseignes.md` mise à jour** : décisions actées avec l'utilisateur + plan d'implémentation en 5 étapes (config `document_fields.yaml` avec `dc_types`/`agent_roles`/`dc_rights_default` ; contrat `AnalysisRecord` + `SYSTEM_PROMPT` v2.0.0 + validations de forme dans `_parse_record` ; persistance `write_record` (dc_date/dc_type/dc_identifier/dc_language + INSERT `document_agent`) et `persist` (dc_rights étape 1) ; tests TU/TI ; doc + kanban).
+- **Décisions actées** : D1 `dc_date` = B (agentique, ISO) ; D2 `dc_type` = liste fermée en config + null ; D3 `dc_identifier` = B (forme seule) ; D4 `dc_language` = B (ISO 639-1) ; D5 `dc_rights` = A (défaut config, étape 1) ; D6 `reference` = C (report tracé) ; D7 `issuer.linked_category` = C **temporaire** (réévaluer quand fonds étoffé) ; D8 `document_agent` = B (liste `agents` rôles contraints, INSERT idempotent, pas de référentiel d'autorité). Règle générale : bornage = validation de forme seule, aucun recoupement sémantique inter-champs. **P2 non traité** (validation utilisateur).
+- Aucun fichier de code modifié ; 124 tests inchangés.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Implémentation T8.1 selon le plan (étapes 1-5) : tests d'abord, puis code, `pytest` vert, kanban « En revue » ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
