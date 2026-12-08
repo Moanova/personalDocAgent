@@ -634,3 +634,16 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Décision D2 puis D3–D8 ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 35 : FTS5 = interrogation libre, filtres métadonnées = complément structuré (séance d'explication)
+
+### Actions réalisées
+- **Séance d'explication — aucun fichier modifié.** Clarification actée : l'agent d'interrogation expose **4 outils distincts** (`agent.py`) : `search_documents` (filtres sur métadonnées structurées : category_id, issuer_id, dates, dc_type, status, keyword — égalités SQL BINARY), `search_fulltext` (**FTS5 sur le contenu extrait**, interrogation libre, insensible à la casse), `read_document`, `aggregate`. FTS5 est bien le mécanisme d'interrogation libre non contraint ; le filtre `dc_type = ?` n'en est pas un substitut mais un complément structuré pour les questions « tous les documents de tel type ». Le choix liste/libre de D2 ne concerne que ce filtre structuré.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Décision D2 puis D3–D8 ; PR `dev` → `main` (CI) sur instruction explicite.
