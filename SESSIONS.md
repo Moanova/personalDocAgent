@@ -565,3 +565,17 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Détail un par un des points D2–D8 de la fiche `docs/tasks/T8.1_champs_non_renseignes.md` ; décisions A/B/C par champ ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 30 : synthèse de P2 + enjeu libre/liste fermée pour D2 `dc_type` (séance d'explication)
+
+### Actions réalisées
+- **Séance d'explication uniquement — aucun fichier modifié.** Synthèse de `conception.md` §8 pour D2 : P2 « extraction typée » = un schéma JSON par type de document injecté dans le prompt de l'étape 2 (ancrages prévus : `attributes`, table `issuer`), bénéfice agrégats fiables, charge de maintenance récurrente par nouveau type, critère de décision tranché sur documents réels ; P2 parallèle « embeddings » écarté (choix acté 2026-12-07). Lien avec D2 : `dc_type` est la clé qui permettrait de savoir quel schéma P2 appliquer — D2 est un prérequis de P2.
+- **Enjeu libre vs liste pour `dc_type`** : libre = filtre `dc_type = ?` et mapping P2 inutilisables (hétérogénéité), zéro config ; liste fermée (pattern déjà existant de `category_id` « MUST be one of », validé dans `_parse_record`) = filtres et P2 fiables, au prix d'une liste courte à définir/maintenir et d'un risque de forçage (prévoir `null` autorisé).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Suite des points D3–D8 de la fiche T8.1 ; décisions utilisateur ; PR `dev` → `main` (CI) sur instruction explicite.
