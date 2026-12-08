@@ -533,3 +533,21 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Reprendre les tâches « À faire » : T8.1–T8.4 (EPIC E8), T9.1 (EPIC E9) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-08 — Séance 28 : passage de T8.1 en « En cours » + cadrage des décisions (re-documentation)
+
+### Actions réalisées
+- **Kanban** (`docs/projet/kanban.md`) : T8.1 déplacée de « À faire » à « En cours » (dépendances T3.1, T6.2 Terminé — règle de passage satisfaite).
+- **Fiche de tâche créée** : `docs/tasks/T8.1_champs_non_renseignes.md` — inventaire des champs/tables non renseignés (séance 26) + **8 points de décision explicités (D1–D8)** avec enjeux, options (étape 1 formelle A / contrat étape 2 élargi B / report tracé C) et conséquences pour chaque champ : `dc_date`, `dc_type`, `dc_identifier`, `dc_language`, `dc_rights`, `reference`, `issuer.linked_category`, table `document_agent`.
+- Aucun fichier de code modifié ; 124 tests inchangés.
+
+### Décisions clés
+- Aucune décision d'implémentation actée à ce stade : la séance est un cadrage. Les options A/B/C sont consignées par champ dans la fiche T8.1 pour décision utilisateur.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Décision utilisateur sur D1–D8 (mode de remplissage par champ) puis plan d'implémentation ; tâches « À faire » restantes : T8.2–T8.4 (EPIC E8), T9.1 (EPIC E9) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
