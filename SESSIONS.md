@@ -782,3 +782,17 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Revue utilisateur T8.1–T8.3 (« En revue » → « Terminé ») ; tâches « À faire » : T8.4, T9.1 ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 44 : T8.4 passée en « En cours » + fiche (conception)
+
+### Actions réalisées
+- **Kanban** : T8.4 déplacée de « À faire » à « En cours » (dépendance T1.4 Terminé).
+- **Fiche créée** : `docs/tasks/T8.4_securisation_config.md` — déjà livré : journalisation `data/config_usage.log` + SHA-256 (`log_config_usage()`, 89fc92b) ; reste à faire : épinglage par variable d'environnement `PERSONALDOCAGENT_CONFIG` (refus de `--config` si définie ; ordre env > `--config` > défaut `./config`), tests, README section sécurité.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Implémentation T8.4 ; revue T8.1–T8.3 ; PR `dev` → `main` (CI) sur instruction explicite.
