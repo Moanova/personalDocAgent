@@ -608,3 +608,16 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Décision D2 (liste vs libre) puis D3–D8 ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 33 : sensibilité à la casse FTS5 vs colonne ordinaire (vérifié empiriquement)
+
+### Actions réalisées
+- **Séance d'explication — aucun fichier modifié.** Test SQLite 3.46.1 en mémoire : FTS5 (tokenizer `unicode61` par défaut, comme `conversion_fts` `schema.sql:78`) est **insensible à la casse** (`MATCH 'facture'` et `MATCH 'FACTURE'` trouvent « Facture EDF ») ; une colonne TEXT ordinaire avec `=` est en collation **BINARY** (sensible à la casse : `'facture' != 'Facture'`) ; `LIKE` et `COLLATE NOCASE` sont insensibles à la casse (ASCII). Conséquence : le filtre `dc_type = ?` (`tools.py:40`) est une égalité BINARY — la FTS5 n'y participe pas, l'argument pro-liste pour D2 tient.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Décision D2 puis D3–D8 ; PR `dev` → `main` (CI) sur instruction explicite.
