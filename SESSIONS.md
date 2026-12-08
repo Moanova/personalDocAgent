@@ -593,3 +593,18 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Suite des points D3–D8 de la fiche T8.1 ; décisions utilisateur ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 32 : validation « pas de P2 pour le moment » + D2 liste de valeurs (séance d'explication)
+
+### Actions réalisées
+- **Séance d'explication — aucun fichier de code modifié.** **Validation utilisateur actée** : P2 (extraction typée et embeddings) n'est pas traité pour le moment, aucune anticipation à prévoir dans T8.1.
+- **D2 (`dc_type`)** : réponse à la question « la liste de valeurs est-elle inutile sans P2 ? » — **non** : même hors P2, le filtre `dc_type = ?` de `search_documents` (`interrogation/tools.py:40`) est une égalité SQL ; en texte libre (« Facture » / « facture EDF ») il est inutilisable en pratique et le champ perd sa cohérence. La liste fermée (pattern `category_id` existant) reste donc recommandée, au coût d'une liste courte + validation. Décision finale laissée à l'utilisateur.
+- Fiche T8.1 : journal mis à jour (validation P2, D1 acté = B).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Décision D2 (liste vs libre) puis D3–D8 ; PR `dev` → `main` (CI) sur instruction explicite.
