@@ -551,3 +551,17 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Décision utilisateur sur D1–D8 (mode de remplissage par champ) puis plan d'implémentation ; tâches « À faire » restantes : T8.2–T8.4 (EPIC E8), T9.1 (EPIC E9) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-08 — Séance 29 : explication détaillée du mécanisme JSON de l'étape 2 pour T8.1/D1 (séance d'explication)
+
+### Actions réalisées
+- **Séance d'explication uniquement — aucun fichier de code modifié.** Détail du flux « JSON » de l'étape 2 pour D1 (`dc_date`) : la réponse du modèle Mistral est demandée en `response_format={"type": "json_object"}` (`analysis.py:135`) ; le schéma attendu est décrit dans `SYSTEM_PROMPT` (`prompts/analysis.py:19-27`, 6 clés) ; parsing/validation dans `_parse_record` (`analysis.py:55-82`) → `AnalysisRecord` (`contracts.py:26`) ; persistance dans `write_record` (`pipeline.py:144-154`, seuls `dc_title`/`attributes`/`confidence` écrits aujourd'hui). Aucun fichier JSON de schéma n'existe.
+- **Décision utilisateur actée pour D1** : `dc_date` extraite de façon agentique (option B), jamais depuis le fichier.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Détail un par un des points D2–D8 de la fiche `docs/tasks/T8.1_champs_non_renseignes.md` ; décisions A/B/C par champ ; PR `dev` → `main` (CI) sur instruction explicite.
