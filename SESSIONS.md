@@ -621,3 +621,16 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Décision D2 puis D3–D8 ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 34 : parcours utilisateur du filtre `dc_type` (séance d'explication)
+
+### Actions réalisées
+- **Séance d'explication — aucun fichier modifié.** Le filtre `dc_type = ?` intervient **uniquement en mode interrogation** (commande `query`), jamais dans le pipeline : l'utilisateur pose une question en langage naturel (« quelles sont mes factures de 2025 ? »), l'agent d'interrogation choisit l'outil `search_documents` (function calling, `interrogation/agent.py:25-50`, `dc_type` exposé comme filtre ligne 43) et renseigne `filters.dc_type` ; `search_documents` (`tools.py:57`) construit le WHERE via `_build_where` (`tools.py:39-41`, `d.dc_type = ?`). Sans `dc_type` rempli/normalisé, l'agent doit se rabattre sur le plein texte (FTS5) ou la catégorie — moins direct et fiable pour « tous les documents of type X ».
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Décision D2 puis D3–D8 ; PR `dev` → `main` (CI) sur instruction explicite.
