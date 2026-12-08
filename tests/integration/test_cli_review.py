@@ -33,6 +33,7 @@ def _seed_base(tmp_path):
     init_db(base)
     conn = connect(base)
     load_tree(conn, cfg / "classification.yaml")
+    conn.execute("INSERT INTO issuer (label) VALUES ('EDF')")
     conn.execute(
         "INSERT INTO document (source_file, date_added, status, dc_format, confidence, issuer_id)"
         " VALUES ('/c/a.pdf', '2026-01-01', 'active', 'application/pdf', 0.5, NULL)"
@@ -56,7 +57,7 @@ def test_cli_review_reanalyzes_pending_document(tmp_path, monkeypatch, capsys):
         "personaldocagent.pipeline.analyze",
         lambda *a, **k: AnalysisRecord(
             category_id=1,
-            issuer_candidate=None,
+            issuer_candidate="EDF",
             keywords=["facture"],
             summary="Facture EDF",
             attributes={"amount_eur": 10.0},
