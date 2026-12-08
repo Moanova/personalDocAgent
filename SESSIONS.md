@@ -815,3 +815,26 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Revue utilisateur T8.1–T8.4 (« En revue » → « Terminé ») ; dernière tâche « À faire » : T9.1 (UI Streamlit) ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 46 : clôture de séance — EPIC E8 implémentée (T8.1–T8.4) + push sur dev
+
+### Actions réalisées
+- **T8.1** (séance 37) : champs non renseignés remplis — `dc_date`/`dc_type`/`dc_identifier`/`dc_language` (extraction agentique, validations de forme, prompt v2.0.0, `document_fields.yaml`), `dc_rights` (config, étape 1), `document_agent` (liste `agents`, INSERT idempotent) ; `reference` et `issuer.linked_category` en report tracé (D7 temporaire). 134 tests.
+- **T8.2** (séance 40) : reclassement en masse programmatique — commande `reclassify --from/--to [--deactivate-source]` en labels ; `valid_from`/`valid_to` sur `category` et `document_category`, PK élargie `(doc_id, category_id, classification_date)`, historique conservé, idempotent. 142 tests.
+- **T8.3** (séance 43) : reprise ciblée (boucle E6) — `review_base()` + commande `review` (analyse + rapprochement émetteur + fiche, seuls les documents signalés, rapport 3 compteurs). 147 tests.
+- **T8.4** (séance 45) : sécurisation config — `PERSONALDOCAGENT_CONFIG` épingle le répertoire (ordre env > `--config` > défaut, refus explicite), journal `data/config_usage.log` à chaque lancement. 152 tests.
+- **État final** : 152 tests verts (runs stables), `pyflakes src` clean ; kanban « En revue » : T8.1–T8.4 ; « À faire » : T9.1 (EPIC E9, UI Streamlit) ; 10 commits locaux sur `dev` cette journée, **push sur `dev` effectué sur instruction explicite** (séance 46).
+
+### Décisions clés
+- P2 non traité (validation utilisateur) ; bornage agentique = validation de forme seule ; reclassement programmatique en labels avec historique `valid_to` ; reprise ciblée en commande `review` dédiée ; config épinglable par variable d'environnement.
+
+### Problèmes rencontrés
+- TI-12 non déterministe (émetteur non résolu) → corrigé (commit 75fe4c9).
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Retours de tests utilisateur sur T8.1–T8.4 (« En revue » → « Terminé ») ; sinon T9.1 (UI Streamlit locale, EPIC E9) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
