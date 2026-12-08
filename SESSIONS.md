@@ -697,3 +697,18 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Conception T8.2 : trancher les 4 points de décision puis plan d'implémentation ; revue T8.1 (« En revue » → « Terminé ») ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 39 : conception T8.2 actée + plan d'implémentation (conception)
+
+### Actions réalisées
+- **Fiche `docs/tasks/T8.2_reclassement_en_masse.md` consolidée** : décisions actées + plan en 5 étapes.
+- **Décisions actées** : opération **programmatique** (jamais agentique, cible fournie explicitement) ; sous-commande CLI dédiée `reclassify --from/--to` en **labels** (normalisation, erreur si inconnu/ambigu) + fonction Python testable ; historique **variante 2** (`document_category.valid_to`, PK élargie `(doc_id, category_id, classification_date)` ; `category.valid_from/valid_to`, `active = valid_to IS NULL`) ; portée = **toutes** les lignes de la source, `is_primary` propagé ; source **toujours active par défaut**, option `--deactivate-source` facultative.
+- Aucun code modifié ; 134 tests inchangés.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Implémentation T8.2 (étapes 1-5) : migration schéma, `resolve_category`/`reclassify`, CLI, TU/TI, `pytest` vert, kanban « En revue » ; revue T8.1 ; PR `dev` → `main` (CI) sur instruction explicite.
