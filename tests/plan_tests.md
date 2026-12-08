@@ -113,3 +113,11 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | TU-65 | T8.2 | Garde-fous : from==to, id inconnu, cible inactive → `ValueError` ; `deactivate_source` → `active=0` + `valid_to` | `tests/unit/test_classification.py` |
 | TU-66 | T8.2 | Migration : `init_db` ajoute `valid_from`/`valid_to` à `category` et recrée `document_category` (PK `doc_id, category_id, classification_date` + `valid_to`) | `tests/unit/test_classification.py` |
 | TI-11 | T8.2 | CLI `reclassify --from/--to [--deactivate-source]` bout en bout : déplacement + rapport, idempotence, label inconnu rejeté | `tests/integration/test_cli_reclassify.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-67 | T8.3 | `review_base` : seul le document signalé par `pending_review` est retraité ; l'autre inchangé ; rapport `{reviewed, failed, still_pending}` | `tests/unit/test_review.py` |
+| TU-68 | T8.3 | Idempotence : 2e `review_base` → `reviewed=0`, plus rien en attente | `tests/unit/test_review.py` |
+| TU-69 | T8.3 | Échec d'analyse → `failed=1`, document toujours en attente, message stderr « skipped » | `tests/unit/test_review.py` |
+| TU-70 | T8.3 | `issuer_id` NULL → rapprochement émetteur rejoué pendant la reprise | `tests/unit/test_review.py` |
+| TI-12 | T8.3 | CLI `review` bout en bout : document en attente retraité (rapport + fiche à jour), 2e run idempotent | `tests/integration/test_cli_review.py` |

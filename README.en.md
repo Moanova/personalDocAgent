@@ -74,6 +74,7 @@ Placed before the subcommand:
 | `init-db` | \u2014 | Create the SQLite database from the schema (`src/personaldocagent/db/schema.sql`). |
 | `load-tree` | \u2014 | Load the YAML seed of the classification tree (`config/classification.yaml`). |
 | `reclassify` | `--from "A" --to "B" [--deactivate-source]` | Mass reclassification (deterministic, no model call): moves all documents of category `A` to category `B` (labels, not ids), keeping the history (`classification_date`/`valid_to`). `--deactivate-source` also marks the source category inactive (merge). |
+| `review` | — | Targeted rework (loop E6): re-analyzes only the documents flagged by `pending_review()` (unknown issuer or confidence below threshold), replays issuer matching and rewrites the record; report "re-analyzed / still pending / failed". |
 | `pipeline` | `--analyze` | Index the documents of the allowed perimeter: step 0 acquisition (direct read or Mistral OCR depending on `config/routing.yaml`), step 1 saving of the documents and their extracted text into the database. With `--analyze`: step 2 model-driven content analysis, issuer matching, full record writing and quality report. |
 | `query` | `--ask "..."` | Query the collection in natural language; answers are anchored to documents (doc_id + title) and written in the language set by `config/agents.yaml` (`query_answer_language`). Without `--ask`, interactive session (end with `exit`, `quit` or Ctrl-D). History in `data/query_history.json`, query journal in `data/query.log`. |
 

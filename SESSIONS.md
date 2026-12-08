@@ -763,3 +763,22 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Implémentation T8.3 (étapes 1-4) ; revue T8.1/T8.2 ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 43 : implémentation T8.3 (reprise ciblée, boucle E6)
+
+### Actions réalisées
+- **`pipeline.py` v0.9.0** : `review_base(config_dir, base, client=None)` — boucle `pending_review()` → `analyze` (avec `fields`) → rapprochement émetteur si `issuer_id` NULL → `write_record` ; rapport `{reviewed, failed, still_pending}` (still_pending recalculé après) ; échecs comptés + stderr « skipped ».
+- **`cli.py` v0.10.0** : sous-commande `review` avec rapport « Review: N re-analyzed, M still pending, K failed ».
+- **Tests** : TU-67–TU-70 (`tests/unit/test_review.py`) + TI-12 (`tests/integration/test_cli_review.py`) ; `plan_tests.md`. **146 tests passent**, `pyflakes src` clean, `py_compile` OK.
+- **Doc** : README.md/README.en.md (commande `review`), kanban T8.3 → « En revue », fiche T8.3.
+
+### Décisions clés
+- Sous-commande `review` dédiée ; portée complète (analyse + émetteur + fiche, E6 → E3A) ; rapport 3 compteurs. Seuls les documents signalés sont retraités ; opération idempotente.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Revue utilisateur T8.1–T8.3 (« En revue » → « Terminé ») ; tâches « À faire » : T8.4, T9.1 ; PR `dev` → `main` (CI) sur instruction explicite.

@@ -1,7 +1,7 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : cli.py
-# Version      : 0.9.0
+# Version      : 0.10.0
 # Date         : 2026-12-08
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
@@ -58,6 +58,9 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Also mark the source category inactive (fusion; history kept via valid_to).",
     )
+    subcommands.add_parser(
+        "review", help="Targeted rework (E6, T8.3): re-analyze only the documents flagged by pending_review."
+    )
 
     args = parser.parse_args(argv)
 
@@ -103,6 +106,16 @@ def main(argv: list[str] | None = None) -> int:
         )
         if report["deactivated"]:
             print(f"Source category '{from_label}' deactivated (active=0, valid_to set)")
+        return 0
+
+    if args.command == "review":
+        from .pipeline import review_base
+
+        report = review_base(args.config, args.base)
+        print(
+            f"Review: {report['reviewed']} re-analyzed, "
+            f"{report['still_pending']} still pending, {report['failed']} failed"
+        )
         return 0
 
     if args.command == "pipeline":

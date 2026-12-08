@@ -1,7 +1,7 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : pipeline.py
-# Version      : 0.8.0
+# Version      : 0.9.0
 # Date         : 2026-12-08
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
@@ -310,3 +310,65 @@ def run(config_dir: Path, base: Path) -> list[WriteResult]:
     finally:
         conn.close()
     return results
+
+
+def review_base(config_dir: Path, base: Path, client=None) -> dict:
+    """Targeted rework (E6, T8.3): re-analyze only the documents flagged by pending_review.
+
+    For each flagged document: step 2 analyze, issuer resolution if issuer_id is NULL (E3A-E3C),
+    then step 4 write_record. Returns counters {reviewed, failed, still_pending}.
+    """
+    config = load_config(Path(config_dir))
+    init_db(base)
+    conn = connect(base)
+    try:
+        if conn.execute("SELECT COUNT(*) FROM category").fetchone()[0] == 0:
+            load_tree(conn, Path(config_dir) / "classification.yaml")
+        categories = export_flat(conn)
+        reviewed = 0
+        failed = 0
+        for doc_id in pending_review(conn, config.policy):
+            row = conn.execute(
+                """
+                SELECT d.doc_id, d.issuer_id, c.extracted_text FROM document d
+                JOIN conversion c ON c.doc_id = d.doc_id
+                WHERE d.doc_id = ? AND c.conversion_date = (
+                    SELECT MAX(conversion_date) FROM conversion WHERE doc_id = d.doc_id
+                )
+                """,
+                (doc_id,),
+            ).fetchone()
+            if row is None:
+                failed += 1
+                print(f"Review: doc_id={doc_id} skipped (no conversion)", file=sys.stderr)
+                continue
+            segments = chunk_text(row["extracted_text"])
+            try:
+                record = analyze(
+                    segments[0] if segments else "",
+                    categories,
+                    config.policy,
+                    config.agents,
+                    client,
+                    fields=config.document_fields,
+                )
+                if row["issuer_id"] is None and record.issuer_candidate:
+                    match = match_issuer(conn, record.issuer_candidate)
+                    resolved = resolve_issuer(
+                        conn, match, record.issuer_candidate, record.confidence, config.policy
+                    )
+                    if resolved.status == "known" and resolved.issuer_id is not None:
+                        conn.execute(
+                            "UPDATE document SET issuer_id = ? WHERE doc_id = ?",
+                            (resolved.issuer_id, doc_id),
+                        )
+                        conn.commit()
+                write_record(conn, doc_id, record)
+                reviewed += 1
+            except ValueError as exc:
+                failed += 1
+                print(f"Review: doc_id={doc_id} skipped ({exc})", file=sys.stderr)
+        still_pending = len(pending_review(conn, config.policy))
+        return {"reviewed": reviewed, "failed": failed, "still_pending": still_pending}
+    finally:
+        conn.close()
