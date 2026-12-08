@@ -682,3 +682,18 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Revue utilisateur de T8.1 (kanban « En revue » → « Terminé ») ; tâches « À faire » : T8.2–T8.4, T9.1 ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-08 — Séance 38 : T8.2 passée en « En cours » + nature de l'opération actée (conception)
+
+### Actions réalisées
+- **Kanban** : T8.2 déplacée de « À faire » à « En cours » (dépendances T1.3, T6.1 Terminé).
+- **Fiche créée** : `docs/tasks/T8.2_reclassement_en_masse.md` — éléments de conception actés (`category.active` fusion/renommage sans perte d'historique, catégorie « Non classé », `document_category.is_primary`) + 4 points de décision ouverts (forme CLI, sémantique historique, portée, fusion active=0).
+- **Décision actée avec l'utilisateur** : le reclassement en masse est une opération **programmatique (déterministe)**, jamais agentique — aucun appel au modèle ; l'agent d'interrogation peut seulement suggérer en amont.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Conception T8.2 : trancher les 4 points de décision puis plan d'implémentation ; revue T8.1 (« En revue » → « Terminé ») ; PR `dev` → `main` (CI) sur instruction explicite.
