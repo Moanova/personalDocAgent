@@ -747,3 +747,19 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Conception T8.3 (3 points de décision) puis implémentation ; revue T8.1/T8.2 ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 42 : conception T8.3 actée + plan d'implémentation (conception)
+
+### Actions réalisées
+- **Fiche `docs/tasks/T8.3_reprise_ciblee.md` consolidée** : décisions + plan en 4 étapes.
+- **Décisions actées** : sous-commande CLI dédiée `review` ; portée complète (ré-analyse étape 2 + rapprochement émetteur si `issuer_id` NULL + réécriture fiche étape 4, E6 → E3A) ; rapport en 3 compteurs (retraités / encore en attente / échoués).
+- **Plan** : `review_base(config_dir, base, client=None)` dans `pipeline.py` (boucle `pending_review` → analyze → resolve_issuer → write_record, rapport dict) ; CLI `review` ; TU-67+ / TI-12 ; doc + kanban.
+- Aucun code modifié ; 142 tests inchangés.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Implémentation T8.3 (étapes 1-4) ; revue T8.1/T8.2 ; PR `dev` → `main` (CI) sur instruction explicite.
