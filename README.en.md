@@ -100,7 +100,7 @@ uv run pytest -q
 ## Structure
 
 - `src/personaldocagent/` : source code (src layout)
-- `config/` : external YAML configuration (access perimeter, routing table, analysis policy, classification tree seed)
+- `config/` : external YAML configuration (access perimeter, routing table, analysis policy, agents, document fields `document_fields.yaml`, classification tree seed)
 - `tests/` : unit (`unit/`) and integration (`integration/`) tests
 - `data/` : SQLite database and logs (gitignored)
 - `docs/` : design and project tracking (in French)

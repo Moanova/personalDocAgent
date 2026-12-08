@@ -99,3 +99,10 @@ def test_persist_mime_mapping(conn):
         "SELECT dc_format FROM document WHERE source_file = '/collection/b.zzz'"
     ).fetchone()
     assert row["dc_format"] == "application/octet-stream"
+
+
+def test_persist_writes_dc_rights(conn):
+    """TU-61 (T8.1/D5): persist écrit dc_rights (valeur par défaut fournie par la config)."""
+    res = persist(conn, _acq(), dc_rights="privé — usage personnel")
+    row = conn.execute("SELECT dc_rights FROM document WHERE doc_id = ?", (res.doc_id,)).fetchone()
+    assert row["dc_rights"] == "privé — usage personnel"

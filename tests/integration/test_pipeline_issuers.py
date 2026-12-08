@@ -40,7 +40,7 @@ def _write_config(cfg: Path, root: Path) -> None:
     shutil.copy(ROOT / "config" / "agents.yaml", cfg / "agents.yaml")
 
 
-def _fake_analyze(text, categories, policy, agents=None, client=None):
+def _fake_analyze(text, categories, policy, agents=None, client=None, fields=None):
     """Fake analyze(): EDF document -> known-candidate with high confidence; other -> unknown, low."""
     if "EDF" in text:
         return AnalysisRecord(

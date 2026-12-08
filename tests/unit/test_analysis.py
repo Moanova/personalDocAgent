@@ -14,12 +14,13 @@ from types import SimpleNamespace
 import pytest
 
 from personaldocagent.analysis import analyze, category_ids_from_export, is_active_category
-from personaldocagent.config import AgentsConfig, AnalysisPolicy
+from personaldocagent.config import AgentsConfig, AnalysisPolicy, DocumentFieldsConfig
 from personaldocagent.db.connection import connect, init_db
 
 CATEGORIES = "1: Identité et famille\n2: Administratif\n  3: Factures\n"
 POLICY = AnalysisPolicy(max_keywords=10, json_naming_convention="snake_case", auto_confidence_threshold=0.9)
 AGENTS = AgentsConfig()
+FIELDS = DocumentFieldsConfig()
 
 VALID_PAYLOAD = {
     "category_id": 3,
@@ -28,6 +29,11 @@ VALID_PAYLOAD = {
     "summary": "Facture EDF de mars 2026",
     "attributes": {"amount_eur": 123.45},
     "confidence": 0.95,
+    "dc_date": "2026-03-12",
+    "dc_type": "facture",
+    "dc_identifier": "2026-03-1147",
+    "dc_language": "fr",
+    "agents": [{"role": "destinataire", "value": "Moi"}],
 }
 
 
@@ -133,3 +139,61 @@ def test_category_ids_from_export_and_active_check(tmp_path):
         assert is_active_category(conn, 42) is False
     finally:
         conn.close()
+
+
+def test_analyze_dc_fields_happy_path():
+    """TU-53 (T8.1): dc_date/dc_type/dc_identifier/dc_language/agents valides -> AnalysisRecord rempli."""
+    record = analyze("Facture EDF", CATEGORIES, POLICY, AGENTS, client=_FakeClient(VALID_PAYLOAD), fields=FIELDS)
+    assert record.dc_date == "2026-03-12"
+    assert record.dc_type == "facture"
+    assert record.dc_identifier == "2026-03-1147"
+    assert record.dc_language == "fr"
+    assert record.agents == [("destinataire", "Moi")]
+
+
+def test_analyze_dc_date_validated():
+    """TU-54 (T8.1): dc_date hors format ISO ou date calendrier invalide -> ValueError."""
+    for bad in ("12/03/2026", "2026-13-40", "2026-3-12"):
+        with pytest.raises(ValueError, match="dc_date"):
+            analyze("t", CATEGORIES, POLICY, AGENTS, client=_FakeClient({**VALID_PAYLOAD, "dc_date": bad}), fields=FIELDS)
+
+
+def test_analyze_dc_type_must_be_in_config_list():
+    """TU-55 (T8.1): dc_type hors de la liste de config -> ValueError (choix contraint)."""
+    with pytest.raises(ValueError, match="dc_type"):
+        analyze("t", CATEGORIES, POLICY, AGENTS, client=_FakeClient({**VALID_PAYLOAD, "dc_type": "Facture"}), fields=FIELDS)
+
+
+def test_analyze_dc_language_and_identifier_validated():
+    """TU-56 (T8.1): dc_language non ISO 639-1 ou dc_identifier vide -> ValueError."""
+    with pytest.raises(ValueError, match="dc_language"):
+        analyze("t", CATEGORIES, POLICY, AGENTS, client=_FakeClient({**VALID_PAYLOAD, "dc_language": "français"}), fields=FIELDS)
+    with pytest.raises(ValueError, match="dc_identifier"):
+        analyze("t", CATEGORIES, POLICY, AGENTS, client=_FakeClient({**VALID_PAYLOAD, "dc_identifier": "  "}), fields=FIELDS)
+
+
+def test_analyze_agents_validated():
+    """TU-57 (T8.1): role agent hors liste ou plus de 5 agents -> ValueError."""
+    with pytest.raises(ValueError, match="role"):
+        analyze("t", CATEGORIES, POLICY, AGENTS, client=_FakeClient({**VALID_PAYLOAD, "agents": [{"role": "emetteur", "value": "EDF"}]}), fields=FIELDS)
+    with pytest.raises(ValueError, match="agents"):
+        analyze("t", CATEGORIES, POLICY, AGENTS, client=_FakeClient({**VALID_PAYLOAD, "agents": [{"role": "tiers", "value": f"X{i}"} for i in range(6)]}), fields=FIELDS)
+
+
+def test_analyze_dc_fields_nullable():
+    """TU-58 (T8.1): champs dc_* absents ou null -> None/[] (rétrocompatibilité des anciens payloads)."""
+    payload = {k: v for k, v in VALID_PAYLOAD.items() if k not in ("dc_date", "dc_type", "dc_identifier", "dc_language", "agents")}
+    record = analyze("t", CATEGORIES, POLICY, AGENTS, client=_FakeClient(payload), fields=FIELDS)
+    assert record.dc_date is None and record.dc_type is None
+    assert record.dc_identifier is None and record.dc_language is None
+    assert record.agents == []
+
+
+def test_analyze_prompt_contains_dc_types_and_roles():
+    """TU-59 (T8.1): le prompt contient la liste dc_types et les rôles agents; le system prompt les déclare."""
+    client = _FakeClient(VALID_PAYLOAD)
+    analyze("texte", CATEGORIES, POLICY, AGENTS, client=client, fields=FIELDS)
+    system_msg, user_msg = client.calls[0]["messages"]
+    assert "dc_date" in system_msg["content"] and "agents" in system_msg["content"]
+    assert "dc_type MUST be one of: facture, releve, contrat, courrier, avis_imposition, autre" in user_msg["content"]
+    assert "destinataire, tiers, autre" in user_msg["content"]

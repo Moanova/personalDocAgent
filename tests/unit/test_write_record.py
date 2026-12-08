@@ -36,6 +36,11 @@ def _record(confidence=0.95, category_id=1):
         summary="Résumé",
         attributes={"amount_eur": 12.3},
         confidence=confidence,
+        dc_date="2026-03-12",
+        dc_type="facture",
+        dc_identifier="2026-03-1147",
+        dc_language="fr",
+        agents=[("destinataire", "Moi")],
     )
 
 
@@ -58,11 +63,20 @@ def test_write_record_full(conn):
     res = write_record(conn, doc_id, _record(category_id=1))
     assert res.written is True
     row = conn.execute(
-        "SELECT dc_title, attributes, confidence FROM document WHERE doc_id = ?", (doc_id,)
+        "SELECT dc_title, dc_date, dc_type, dc_identifier, dc_language, attributes, confidence FROM document WHERE doc_id = ?",
+        (doc_id,),
     ).fetchone()
     assert row["dc_title"] == "facture-edf"
+    assert row["dc_date"] == "2026-03-12"
+    assert row["dc_type"] == "facture"
+    assert row["dc_identifier"] == "2026-03-1147"
+    assert row["dc_language"] == "fr"
     assert json.loads(row["attributes"]) == {"amount_eur": 12.3}
     assert row["confidence"] == 0.95
+    agent = conn.execute(
+        "SELECT role, value FROM document_agent WHERE doc_id = ?", (doc_id,)
+    ).fetchone()
+    assert (agent["role"], agent["value"]) == ("destinataire", "Moi")
     assert conn.execute(
         "SELECT value FROM document_subject WHERE doc_id = ?", (doc_id,)
     ).fetchone()[0] == "facture"
@@ -83,7 +97,7 @@ def test_write_record_idempotent(conn):
     doc_id = _doc(conn)
     write_record(conn, doc_id, _record())
     write_record(conn, doc_id, _record())
-    for table in ("document_subject", "document_description", "document_category"):
+    for table in ("document_subject", "document_description", "document_category", "document_agent"):
         assert conn.execute(f"SELECT COUNT(*) FROM {table} WHERE doc_id = ?", (doc_id,)).fetchone()[0] == 1
 
 
@@ -120,3 +134,17 @@ def test_quality_report_and_pending_review(conn):
     assert report["pending_issuers"] == 1
     assert report["low_confidence"] == 1
     assert pending_review(conn, POLICY) == [d2]
+
+
+def test_write_record_writes_document_agents(conn):
+    """TU-60 (T8.1/D8): write_record insère les agents (rôles hors émission) dans document_agent."""
+    conn.execute("INSERT INTO category (label, depth, active) VALUES ('Factures', 2, 1)")
+    conn.commit()
+    doc_id = _doc(conn)
+    record = _record()
+    record.agents = [("destinataire", "Moi"), ("tiers", "Notaire X")]
+    write_record(conn, doc_id, record)
+    rows = conn.execute(
+        "SELECT role, value FROM document_agent WHERE doc_id = ? ORDER BY role", (doc_id,)
+    ).fetchall()
+    assert [(r["role"], r["value"]) for r in rows] == [("destinataire", "Moi"), ("tiers", "Notaire X")]

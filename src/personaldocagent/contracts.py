@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : contracts.py
-# Version      : 0.1.0
-# Date         : 2026-11-11
+# Version      : 0.2.0
+# Date         : 2026-12-08
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
@@ -32,6 +32,11 @@ class AnalysisRecord:
     summary: str
     attributes: dict
     confidence: float
+    dc_date: str | None = None
+    dc_type: str | None = None
+    dc_identifier: str | None = None
+    dc_language: str | None = None
+    agents: list[tuple[str, str]] = field(default_factory=list)
 
     def validate(self, max_keywords: int) -> None:
         """Reject a record whose keyword count exceeds the analysis policy."""

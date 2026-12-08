@@ -1,0 +1,14 @@
+# -------------------------------------------------------------------
+# Application  : personalDocAgent
+# Script       : document_fields.yaml
+# Version      : 0.1.0
+# Date         : 2026-12-08
+# Design       : TSC + Mistral Vibe
+# Build        : Mistral Vibe
+# -------------------------------------------------------------------
+# Controlled vocabularies for the document fields filled by the analysis
+# agent (dc_type, document_agent roles) and the default value of dc_rights
+# written at step 1. dc_type must be one of dc_types (or null).
+dc_types: [facture, releve, contrat, courrier, avis_imposition, autre]
+agent_roles: [destinataire, tiers, autre]
+dc_rights_default: "privé — usage personnel"

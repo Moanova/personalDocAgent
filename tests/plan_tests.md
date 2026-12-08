@@ -91,3 +91,16 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | TU-51 | T7.2 | Historique persisté/rechargé (JSON) + journal des requêtes | `tests/unit/test_query_agent.py` |
 | TU-52 | T7.2 | tool inconnu / arguments invalides → erreur gérée, boucle interrompue proprement | `tests/unit/test_query_agent.py` |
 | TI-09 | T7.3 | CLI `query --ask` avec client fake sur base seedée → réponse ancrée ; REPL hors scope test | `tests/integration/test_query_cli.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-53 | T8.1 | `analyze` : `dc_date`/`dc_type`/`dc_identifier`/`dc_language`/`agents` valides → `AnalysisRecord` rempli | `tests/unit/test_analysis.py` |
+| TU-54 | T8.1 | `dc_date` hors format ISO 8601 ou date calendrier invalide → `ValueError` | `tests/unit/test_analysis.py` |
+| TU-55 | T8.1 | `dc_type` hors de la liste de `document_fields.yaml` → `ValueError` (choix contraint) | `tests/unit/test_analysis.py` |
+| TU-56 | T8.1 | `dc_language` non ISO 639-1 ou `dc_identifier` vide → `ValueError` | `tests/unit/test_analysis.py` |
+| TU-57 | T8.1 | rôle `agents` hors liste ou plus de 5 agents → `ValueError` | `tests/unit/test_analysis.py` |
+| TU-58 | T8.1 | champs `dc_*` absents/null → `None`/`[]` (rétrocompatibilité des anciens payloads) | `tests/unit/test_analysis.py` |
+| TU-59 | T8.1 | le prompt transmis contient la liste `dc_types` et les rôles `agent_roles` ; le system prompt déclare les nouvelles clés | `tests/unit/test_analysis.py` |
+| TU-60 | T8.1 | `write_record` : `dc_date`/`dc_type`/`dc_identifier`/`dc_language` écrits + ligne `document_agent` (idempotence incluse en TU-43) | `tests/unit/test_write_record.py` |
+| TU-61 | T8.1 | `persist` écrit `dc_rights` (valeur par défaut de la config, étape 1) | `tests/unit/test_persist.py` |
+| TI-10 | T8.1 | Bout en bout : `analyze_base(persist=True)` → `dc_*` + `document_agent` en base | `tests/integration/test_pipeline_analyze.py` |

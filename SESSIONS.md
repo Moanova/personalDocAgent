@@ -662,3 +662,23 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Implémentation T8.1 selon le plan (étapes 1-5) : tests d'abord, puis code, `pytest` vert, kanban « En revue » ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-08 — Séance 37 : implémentation T8.1 (champs non renseignés)
+
+### Actions réalisées
+- **Config (étape 1)** : `config/document_fields.yaml` (`dc_types`, `agent_roles`, `dc_rights_default`) + `DocumentFieldsConfig` dans `config.py` v0.3.0 — fichier **optionnel** (défauts identiques au YAML) pour ne pas casser les configs de test partielles.
+- **Étape 2 (étape 2 du plan)** : `AnalysisRecord` + `dc_date`/`dc_type`/`dc_identifier`/`dc_language`/`agents` (`contracts.py` v0.2.0) ; `SYSTEM_PROMPT` v2.0.0 + `build_user_prompt` injecte `dc_types`/`agent_roles` (`prompts/analysis.py` v0.2.0) ; `analyze(..., fields=None)` + validations de forme dans `_parse_record` (`analysis.py` v0.4.0 : ISO 8601, ISO 639-1, liste `dc_types`, rôles `agent_roles`, ≤ 5 agents, `dc_identifier` ≤ 64 car.) — aucun recoupement sémantique inter-champs (règle actée).
+- **Persistance (étape 3)** : `write_record` écrit `dc_*` + `INSERT OR IGNORE document_agent` ; `persist(conn, result, dc_rights)` écrit `dc_rights` (étape 1, valeur config) ; `analyze_base` passe `fields=config.document_fields` (`pipeline.py` v0.8.0).
+- **Tests (étape 4)** : TU-53–TU-61 + TI-10 (`tests/plan_tests.md`) ; fakes `_fake_analyze(..., fields=None)` mis à jour. **134 tests passent**, `pyflakes src` clean, `py_compile` OK.
+- **Doc (étape 5)** : `conception.md` §4 (étape 2 + remarque reports D6/D7), `README.md`/`README.en.md` (config), kanban T8.1 → « En revue », fiche T8.1 statut/journal.
+
+### Décisions clés
+- D1=B, D2=liste config, D3=B (forme seule), D4=B, D5=A, D6=C (report), D7=C temporaire, D8=B — cf. fiche T8.1. Bornage = validation de forme seule.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Revue utilisateur de T8.1 (kanban « En revue » → « Terminé ») ; tâches « À faire » : T8.2–T8.4, T9.1 ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.

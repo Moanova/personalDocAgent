@@ -25,6 +25,11 @@ PAYLOAD = {
     "summary": "Facture analysée",
     "attributes": {"amount_eur": 123.45},
     "confidence": 0.9,
+    "dc_date": "2026-03-12",
+    "dc_type": "facture",
+    "dc_identifier": "2026-03-1147",
+    "dc_language": "fr",
+    "agents": [{"role": "destinataire", "value": "Moi"}],
 }
 
 
@@ -61,6 +66,7 @@ def _write_config(cfg: Path, root: Path) -> None:
     )
     shutil.copy(ROOT / "config" / "classification.yaml", cfg / "classification.yaml")
     shutil.copy(ROOT / "config" / "agents.yaml", cfg / "agents.yaml")
+    shutil.copy(ROOT / "config" / "document_fields.yaml", cfg / "document_fields.yaml")
 
 
 def _corpus(tmp_path: Path) -> tuple[Path, Path]:
@@ -131,3 +137,30 @@ def test_cli_pipeline_analyze_flag(tmp_path, monkeypatch, capsys):
     assert "2 document(s) acquired" in out
     assert "2 written" in out
     assert "Step 2 analysis: 2 analyzed" in out
+
+
+def test_analyze_base_persists_dc_fields_and_agents(tmp_path, monkeypatch):
+    """TI-10 (T8.1): analyze_base(persist=True) écrit dc_date/dc_type/dc_identifier/dc_language + document_agent."""
+    from personaldocagent.db.connection import connect
+
+    monkeypatch.chdir(tmp_path)
+    cfg, base = _corpus(tmp_path)
+    run(cfg, base)
+    records = analyze_base(cfg, base, client=_FakeClient(PAYLOAD), persist=True)
+    assert len(records) == 2
+    assert records[0].dc_date == "2026-03-12"
+    conn = connect(base)
+    try:
+        row = conn.execute(
+            "SELECT dc_date, dc_type, dc_identifier, dc_language FROM document WHERE doc_id = 1"
+        ).fetchone()
+        assert row["dc_date"] == "2026-03-12"
+        assert row["dc_type"] == "facture"
+        assert row["dc_identifier"] == "2026-03-1147"
+        assert row["dc_language"] == "fr"
+        agents = conn.execute(
+            "SELECT role, value FROM document_agent WHERE doc_id = 1"
+        ).fetchall()
+        assert [(a["role"], a["value"]) for a in agents] == [("destinataire", "Moi")]
+    finally:
+        conn.close()

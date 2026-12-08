@@ -38,7 +38,7 @@ def _write_config(cfg: Path, root: Path) -> None:
     shutil.copy(ROOT / "config" / "agents.yaml", cfg / "agents.yaml")
 
 
-def _fake_analyze(text, categories, policy, agents=None, client=None):
+def _fake_analyze(text, categories, policy, agents=None, client=None, fields=None):
     if "EDF" in text:
         return AnalysisRecord(1, "EDF", ["facture"], "Facture EDF", {"amount_eur": 10.0}, 0.99)
     return AnalysisRecord(1, "Inconnu SA", ["courrier"], "Courrier", {}, 0.5)

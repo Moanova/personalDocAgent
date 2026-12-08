@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : pipeline.py
-# Version      : 0.7.0
-# Date         : 2026-12-07
+# Version      : 0.8.0
+# Date         : 2026-12-08
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
@@ -46,7 +46,7 @@ _MIME_BY_EXT = {
 }
 
 
-def persist(conn: sqlite3.Connection, result: AcquisitionResult) -> WriteResult:
+def persist(conn: sqlite3.Connection, result: AcquisitionResult, dc_rights: str | None = None) -> WriteResult:
     """Step 1: persist the formal record of an acquired document (idempotent on source_file)."""
     source_file = result.source_file
     existing = conn.execute(
@@ -57,11 +57,12 @@ def persist(conn: sqlite3.Connection, result: AcquisitionResult) -> WriteResult:
     suffix = Path(source_file).suffix.lower()
     try:
         cursor = conn.execute(
-            "INSERT INTO document (source_file, date_added, status, dc_format) VALUES (?, ?, 'active', ?)",
+            "INSERT INTO document (source_file, date_added, status, dc_format, dc_rights) VALUES (?, ?, 'active', ?, ?)",
             (
                 source_file,
                 datetime.now(timezone.utc).isoformat(),
                 _MIME_BY_EXT.get(suffix, "application/octet-stream"),
+                dc_rights,
             ),
         )
         doc_id = cursor.lastrowid
@@ -150,9 +151,24 @@ def write_record(conn: sqlite3.Connection, doc_id: int, record: AnalysisRecord) 
         return WriteResult(doc_id=doc_id, written=False, reason="missing_document")
     title = row["dc_title"] or Path(row["source_file"]).stem
     conn.execute(
-        "UPDATE document SET dc_title = ?, attributes = ?, confidence = ? WHERE doc_id = ?",
-        (title, json.dumps(record.attributes, ensure_ascii=False), record.confidence, doc_id),
+        "UPDATE document SET dc_title = ?, dc_date = ?, dc_type = ?, dc_identifier = ?, dc_language = ?,"
+        " attributes = ?, confidence = ? WHERE doc_id = ?",
+        (
+            title,
+            record.dc_date,
+            record.dc_type,
+            record.dc_identifier,
+            record.dc_language,
+            json.dumps(record.attributes, ensure_ascii=False),
+            record.confidence,
+            doc_id,
+        ),
     )
+    for role, value in record.agents:
+        conn.execute(
+            "INSERT OR IGNORE INTO document_agent (doc_id, role, value) VALUES (?, ?, ?)",
+            (doc_id, role, value),
+        )
     for keyword in record.keywords:
         conn.execute(
             "INSERT OR IGNORE INTO document_subject (doc_id, value) VALUES (?, ?)",
@@ -248,7 +264,12 @@ def analyze_base(
             segments = chunk_text(row["extracted_text"])
             try:
                 record = analyze(
-                    segments[0] if segments else "", categories, config.policy, config.agents, client
+                    segments[0] if segments else "",
+                    categories,
+                    config.policy,
+                    config.agents,
+                    client,
+                    fields=config.document_fields,
                 )
                 if with_issuers and record.issuer_candidate:
                     match = match_issuer(conn, record.issuer_candidate)
@@ -280,7 +301,7 @@ def run(config_dir: Path, base: Path) -> list[WriteResult]:
         results = []
         for root in config.perimeter.allowed_roots:
             for acquired in acquire(config, Path(root), conn):
-                results.append(persist(conn, acquired))
+                results.append(persist(conn, acquired, config.document_fields.dc_rights_default))
     finally:
         conn.close()
     return results

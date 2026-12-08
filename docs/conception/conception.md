@@ -42,6 +42,7 @@ Politique d'inclusion contrôlée, entièrement déterministe — aucune décisi
 Détail des colonnes techniques et d'intérêt de `document` : source_file (fichier_source) (chemin d'accès au fichier original, lien entre fiche logique et fichier physique, donnée interne jamais exposée dans les prompts de l'agent) ; date_added (date_ajout) (date d'intégration au fonds, distincte de dc_date qui est la date du document) ; status (statut) (cycle de vie : active (actif), to_archive (a_archiver), to_destroy (a_detruire) — alimente le tri et les purges) ; reference (millésime du numéro dans le modèle sériel : numéro de facture, période d'un relevé) ; attributes (attributs) (JSON libre à convention de nommage, héberge notamment les montants).
 
 Remarques :
+- `reference` et `issuer.linked_category` restent non renseignés pour l'instant (T8.1, reports tracés : le rattachement sériel est couvert par émetteur + `dc_date` + `dc_identifier` ; `linked_category` à réévaluer quand le fonds sera étoffé).
 - La persistance du référentiel utilisé n'est plus nécessaire (plus de Rameau figé) ; le référentiel émetteurs se construit dynamiquement.
 - L'évolution P2 (couche 3 : extraction typée par schéma JSON) se brancherait sans refonte : table spécialisée par type (ex. document_facture) liée à document, ou exploitation de la colonne attributes (attributs).
 
@@ -59,7 +60,7 @@ Remarques :
 Étapes agentiques (modèles Mistral) :
 
 - OCR (mistral-ocr-latest) : conversion en Markdown par page avec scores de confiance ; persistance dans `conversion`.
-- Étape 2 — analyse de contenu : catégorie dans l'arbre (choix contraint parmi les entrées existantes, fournies dans le contexte ; les catégories habituelles de l'émetteur reconnu peuvent y être ajoutées — transposition du mécanisme de cohérence), mots-clés, résumé, émetteur candidat, attributs d'intérêt.
+- Étape 2 — analyse de contenu : catégorie dans l'arbre (choix contraint parmi les entrées existantes, fournies dans le contexte ; les catégories habituelles de l'émetteur reconnu peuvent y être ajoutées — transposition du mécanisme de cohérence), mots-clés, résumé, émetteur candidat, attributs d'intérêt, et champs Dublin Core extraits du contenu : `dc_date` (ISO 8601), `dc_type` (choix contraint parmi la liste de `config/document_fields.yaml`), `dc_identifier`, `dc_language` (ISO 639-1), agents (rôles hors émission : destinataire, tiers — écrits dans `document_agent`).
 - Arbitrage d'ambiguïté : catégories ou émetteurs proches.
 
 Contrôle humain (optionnel, réglable) : validation de la fiche proposée ; validation des nouveaux émetteurs. Réglage intermédiaire recommandé pour la création d'émetteur : automatique si confiance élevée, validée sinon (évite la prolifération de quasi-doublons type « EDF » / « EDF SA »).

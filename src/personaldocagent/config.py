@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : config.py
-# Version      : 0.2.1
-# Date         : 2026-12-07
+# Version      : 0.3.0
+# Date         : 2026-12-08
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
@@ -56,6 +56,17 @@ class AgentsConfig:
 
 
 @dataclass
+class DocumentFieldsConfig:
+    """Controlled vocabularies for analyzed document fields and the default dc_rights (T8.1)."""
+
+    dc_types: list[str] = field(
+        default_factory=lambda: ["facture", "releve", "contrat", "courrier", "avis_imposition", "autre"]
+    )
+    agent_roles: list[str] = field(default_factory=lambda: ["destinataire", "tiers", "autre"])
+    dc_rights_default: str = "privé — usage personnel"
+
+
+@dataclass
 class Config:
     """Aggregate of all external configuration sections."""
 
@@ -63,6 +74,7 @@ class Config:
     routing: RoutingConfig
     policy: AnalysisPolicy
     agents: AgentsConfig = field(default_factory=AgentsConfig)
+    document_fields: DocumentFieldsConfig = field(default_factory=DocumentFieldsConfig)
 
 
 def _load_yaml(path: Path) -> dict:
@@ -99,9 +111,12 @@ def load_config(directory: Path) -> Config:
     routing = _load_yaml(directory / "routing.yaml")
     policy = _load_yaml(directory / "analysis_policy.yaml")
     agents = _load_yaml(directory / "agents.yaml")
+    fields_path = directory / "document_fields.yaml"
+    document_fields = _load_yaml(fields_path) if fields_path.is_file() else {}
     return Config(
         perimeter=PerimeterConfig(**perimeter),
         routing=RoutingConfig(**routing),
         policy=AnalysisPolicy(**policy),
         agents=AgentsConfig(**agents),
+        document_fields=DocumentFieldsConfig(**document_fields),
     )
