@@ -732,3 +732,18 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Revue utilisateur T8.1 + T8.2 (« En revue » → « Terminé ») ; tâches « À faire » : T8.3, T8.4, T9.1 ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 41 : T8.3 passée en « En cours » + fiche (conception)
+
+### Actions réalisées
+- **Kanban** : T8.3 déplacée de « À faire » à « En cours » (dépendances T4.3, T6.3 Terminé).
+- **Fiche créée** : `docs/tasks/T8.3_reprise_ciblee.md` — objectif (boucle E6 du `modèleTraitement.mmd` : `pending_review()` → ré-analyse étape 2 → réécriture étape 4, avec rapport) + 3 points de décision ouverts (forme CLI `review` vs `pipeline --review` ; portée avec ou sans rapprochement émetteur ; contenu du rapport).
+- Rappel : `pending_review()` (T6.3) existe mais n'est appelé par aucune commande (séance 26).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Conception T8.3 (3 points de décision) puis implémentation ; revue T8.1/T8.2 ; PR `dev` → `main` (CI) sur instruction explicite.
