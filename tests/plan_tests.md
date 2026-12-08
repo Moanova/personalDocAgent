@@ -104,3 +104,12 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | TU-60 | T8.1 | `write_record` : `dc_date`/`dc_type`/`dc_identifier`/`dc_language` écrits + ligne `document_agent` (idempotence incluse en TU-43) | `tests/unit/test_write_record.py` |
 | TU-61 | T8.1 | `persist` écrit `dc_rights` (valeur par défaut de la config, étape 1) | `tests/unit/test_persist.py` |
 | TI-10 | T8.1 | Bout en bout : `analyze_base(persist=True)` → `dc_*` + `document_agent` en base | `tests/integration/test_pipeline_analyze.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-62 | T8.2 | `resolve_category` : label normalisé (casse/espaces) résolu ; inconnu/ambigu/vide → `ValueError` | `tests/unit/test_classification.py` |
+| TU-63 | T8.2 | `reclassify` : toutes les lignes de la source déplacées, `is_primary` propagé, ancienne ligne clôturée (`valid_to`), rapport | `tests/unit/test_classification.py` |
+| TU-64 | T8.2 | Idempotence : 2e `reclassify` → `moved=0`, aucune ligne ajoutée | `tests/unit/test_classification.py` |
+| TU-65 | T8.2 | Garde-fous : from==to, id inconnu, cible inactive → `ValueError` ; `deactivate_source` → `active=0` + `valid_to` | `tests/unit/test_classification.py` |
+| TU-66 | T8.2 | Migration : `init_db` ajoute `valid_from`/`valid_to` à `category` et recrée `document_category` (PK `doc_id, category_id, classification_date` + `valid_to`) | `tests/unit/test_classification.py` |
+| TI-11 | T8.2 | CLI `reclassify --from/--to [--deactivate-source]` bout en bout : déplacement + rapport, idempotence, label inconnu rejeté | `tests/integration/test_cli_reclassify.py` |

@@ -140,11 +140,11 @@ T8.4
 T9.1
 
 ## En cours
-T8.2
 
 
 ## En revue
 T8.1
+T8.2
 
 
 ## Terminé

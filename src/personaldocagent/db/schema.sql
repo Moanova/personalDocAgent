@@ -56,7 +56,9 @@ CREATE TABLE IF NOT EXISTS category (
     parent_id INTEGER REFERENCES category(category_id),
     label TEXT NOT NULL,
     depth INTEGER NOT NULL,
-    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+    valid_from TEXT,
+    valid_to TEXT
 );
 
 CREATE TABLE IF NOT EXISTS document_category (
@@ -64,7 +66,8 @@ CREATE TABLE IF NOT EXISTS document_category (
     category_id INTEGER NOT NULL REFERENCES category(category_id),
     is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
     classification_date TEXT NOT NULL,
-    PRIMARY KEY (doc_id, category_id)
+    valid_to TEXT,
+    PRIMARY KEY (doc_id, category_id, classification_date)
 );
 
 CREATE TABLE IF NOT EXISTS conversion (

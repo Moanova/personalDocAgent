@@ -712,3 +712,23 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Implémentation T8.2 (étapes 1-5) : migration schéma, `resolve_category`/`reclassify`, CLI, TU/TI, `pytest` vert, kanban « En revue » ; revue T8.1 ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 40 : implémentation T8.2 (reclassement en masse)
+
+### Actions réalisées
+- **Schéma** : `category` + `valid_from`/`valid_to` ; `document_category` recréée avec PK `(doc_id, category_id, classification_date)` + `valid_to` ; migration idempotente dans `init_db` (`db/connection.py` v0.3.0).
+- **Logique** (`classification.py` v0.2.0) : `resolve_category(label)` (normalisation, inconnu/ambigu → erreur) ; `reclassify(conn, from, to, deactivate_source, now)` — déplace toutes les lignes courantes de la source, clôture `valid_to`, insère la nouvelle ligne (is_primary propagé), idempotent, option `deactivate_source` (active=0 + valid_to) ; `load_tree` renseigne valid_from/valid_to.
+- **Persistance/CLI** : `write_record` idempotent sur la ligne courante (`valid_to IS NULL`) ; `cli.py` v0.9.0 — commande `reclassify --from "A" --to "B" [--deactivate-source]` avec rapport.
+- **Tests** : TU-62–TU-66 + TI-11 (`tests/plan_tests.md`, nouveau `tests/integration/test_cli_reclassify.py`). **142 tests passent** (2 runs stables), `pyflakes src` clean.
+- **Doc** : `conception.md` §3 (valid_from/valid_to, PK, reclassify), README.md/README.en.md (commande), kanban T8.2 → « En revue », fiche T8.2.
+
+### Décisions clés
+- Reclassement programmatique (jamais agentique) ; labels saisis (pas d'id) ; variante 2 (valid_to + PK élargie) ; portée = toutes les catégories du document ; source active par défaut, `--deactivate-source` facultatif.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Revue utilisateur T8.1 + T8.2 (« En revue » → « Terminé ») ; tâches « À faire » : T8.3, T8.4, T9.1 ; PR `dev` → `main` (CI) sur instruction explicite.

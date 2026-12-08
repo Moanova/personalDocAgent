@@ -178,11 +178,16 @@ def write_record(conn: sqlite3.Connection, doc_id: int, record: AnalysisRecord) 
         "INSERT OR IGNORE INTO document_description (doc_id, value) VALUES (?, ?)",
         (doc_id, record.summary),
     )
-    conn.execute(
-        "INSERT OR IGNORE INTO document_category (doc_id, category_id, is_primary, classification_date)"
-        " VALUES (?, ?, 1, ?)",
-        (doc_id, record.category_id, datetime.now(timezone.utc).isoformat()),
-    )
+    current_cat = conn.execute(
+        "SELECT 1 FROM document_category WHERE doc_id = ? AND category_id = ? AND valid_to IS NULL",
+        (doc_id, record.category_id),
+    ).fetchone()
+    if current_cat is None:
+        conn.execute(
+            "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
+            " VALUES (?, ?, 1, ?, NULL)",
+            (doc_id, record.category_id, datetime.now(timezone.utc).isoformat()),
+        )
     conn.commit()
     return WriteResult(doc_id=doc_id, written=True)
 

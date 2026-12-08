@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : cli.py
-# Version      : 0.8.1
-# Date         : 2026-12-07
+# Version      : 0.9.0
+# Date         : 2026-12-08
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
@@ -48,6 +48,16 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="One-shot question; without it, an interactive REPL is started.",
     )
+    reclassify_parser = subcommands.add_parser(
+        "reclassify", help="Mass reclassification: move all documents of a category to another (T8.2)."
+    )
+    reclassify_parser.add_argument("--from", dest="from_label", required=True, help="Source category label.")
+    reclassify_parser.add_argument("--to", dest="to_label", required=True, help="Target category label.")
+    reclassify_parser.add_argument(
+        "--deactivate-source",
+        action="store_true",
+        help="Also mark the source category inactive (fusion; history kept via valid_to).",
+    )
 
     args = parser.parse_args(argv)
 
@@ -73,6 +83,26 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             conn.close()
         print(f"{n} categories loaded from {seed}")
+        return 0
+
+    if args.command == "reclassify":
+        from .classification import reclassify, resolve_category
+        from .db.connection import connect, init_db
+
+        init_db(args.base)
+        conn = connect(args.base)
+        try:
+            from_id, from_label = resolve_category(conn, args.from_label)
+            to_id, to_label = resolve_category(conn, args.to_label)
+            report = reclassify(conn, from_id, to_id, deactivate_source=args.deactivate_source)
+        finally:
+            conn.close()
+        print(
+            f"Reclassified {report['moved']} document(s) "
+            f"from '{from_label}' (id {from_id}) to '{to_label}' (id {to_id})"
+        )
+        if report["deactivated"]:
+            print(f"Source category '{from_label}' deactivated (active=0, valid_to set)")
         return 0
 
     if args.command == "pipeline":
