@@ -9,6 +9,7 @@
 """Unit tests for the YAML configuration loading."""
 
 import shutil
+from pathlib import Path
 
 import pytest
 
@@ -47,3 +48,56 @@ def test_unknown_field_is_rejected(tmp_path):
     (tmp_path / "agents.yaml").write_text("{}\n", encoding="utf-8")
     with pytest.raises(TypeError):
         load_config(tmp_path)
+
+
+def test_resolve_config_dir_env_wins(tmp_path):
+    """TU-71 (T8.4): PERSONALDOCAGENT_CONFIG définie -> elle gagne sur l'absence de --config."""
+    from personaldocagent.config import resolve_config_dir
+
+    env = {"PERSONALDOCAGENT_CONFIG": str(tmp_path / "pinned")}
+    assert resolve_config_dir(None, env=env) == tmp_path / "pinned"
+    assert resolve_config_dir(Path("config"), env=env) == tmp_path / "pinned"
+
+
+def test_resolve_config_dir_refuses_explicit_config_when_pinned():
+    """TU-72 (T8.4): env définie + --config différent du défaut -> ValueError (refus)."""
+    from personaldocagent.config import resolve_config_dir
+
+    env = {"PERSONALDOCAGENT_CONFIG": "/pinned"}
+    with pytest.raises(ValueError, match="refused"):
+        resolve_config_dir(Path("other"), env=env)
+
+
+def test_resolve_config_dir_without_env_unchanged():
+    """TU-73 (T8.4): env absente -> --config si passé, sinon ./config (comportement inchangé)."""
+    from personaldocagent.config import resolve_config_dir
+
+    assert resolve_config_dir(Path("custom"), env={}) == Path("custom")
+    assert resolve_config_dir(None, env={}) == Path("config")
+
+
+def test_cli_refuses_config_when_env_pinned(tmp_path, monkeypatch, capsys):
+    """TU-74 (T8.4): CLI avec env épinglée + --config explicite -> SystemExit(2) via parser.error."""
+    from personaldocagent.cli import main
+
+    monkeypatch.setenv("PERSONALDOCAGENT_CONFIG", str(tmp_path / "pinned"))
+    with pytest.raises(SystemExit) as exc:
+        main(["--config", str(tmp_path / "other"), "--base", str(tmp_path / "db.sqlite"), "init-db"])
+    assert exc.value.code == 2
+    assert "refused" in capsys.readouterr().err
+
+
+def test_cli_env_pinned_writes_journal_with_pinned_dir(tmp_path, monkeypatch):
+    """TU-75 (T8.4): env épinglée -> journal data/config_usage.log écrit avec le répertoire épinglé."""
+    from personaldocagent.cli import main
+
+    pinned = tmp_path / "pinned"
+    pinned.mkdir()
+    (pinned / "agents.yaml").write_text("api_key_env: MISTRAL_API_KEY\n", encoding="utf-8")
+    monkeypatch.setenv("PERSONALDOCAGENT_CONFIG", str(pinned))
+    monkeypatch.chdir(tmp_path)
+    rc = main(["--base", str(tmp_path / "db.sqlite"), "init-db"])
+    assert rc == 0
+    journal = (tmp_path / "data" / "config_usage.log").read_text(encoding="utf-8")
+    assert str(pinned) in journal
+    assert "agents.yaml:" in journal

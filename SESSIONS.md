@@ -796,3 +796,22 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Implémentation T8.4 ; revue T8.1–T8.3 ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-08 — Séance 45 : implémentation T8.4 (épinglage config par variable d'environnement)
+
+### Actions réalisées
+- **`config.py` v0.4.0** : `resolve_config_dir(config_arg, env)` + `CONFIG_ENV_VAR = "PERSONALDOCAGENT_CONFIG"` — ordre env > `--config` > `./config` ; env définie + `--config` ≠ défaut → `ValueError` (refus) ; `--config` == défaut non refusé.
+- **`cli.py` v0.11.0** : `--config` passe à `default=None` ; résolution avant `log_config_usage` ; refus via `parser.error` (SystemExit 2) ; journal toujours écrit avec le répertoire résolu (épinglé si env).
+- **Tests** : TU-71–TU-75 (`tests/unit/test_config.py`, `plan_tests.md`). **152 tests passent**, `pyflakes src` clean, `py_compile` OK.
+- **Doc** : README.md/README.en.md (section « Sécurité » : épinglage, ordre de résolution, journal `data/config_usage.log`, limites — frontière réelle = compte OS), kanban T8.4 → « En revue », fiche T8.4.
+
+### Décisions clés
+- `PERSONALDOCAGENT_CONFIG` épingle la config ; `--config` refusé (parser.error) si explicitement passé avec une autre valeur ; journal d'audit inchangé.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Revue utilisateur T8.1–T8.4 (« En revue » → « Terminé ») ; dernière tâche « À faire » : T9.1 (UI Streamlit) ; PR `dev` → `main` (CI) sur instruction explicite.

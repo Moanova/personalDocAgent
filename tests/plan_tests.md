@@ -121,3 +121,11 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | TU-69 | T8.3 | Échec d'analyse → `failed=1`, document toujours en attente, message stderr « skipped » | `tests/unit/test_review.py` |
 | TU-70 | T8.3 | `issuer_id` NULL → rapprochement émetteur rejoué pendant la reprise | `tests/unit/test_review.py` |
 | TI-12 | T8.3 | CLI `review` bout en bout : document en attente retraité (rapport + fiche à jour), 2e run idempotent | `tests/integration/test_cli_review.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-71 | T8.4 | `resolve_config_dir` : `PERSONALDOCAGENT_CONFIG` définie → elle gagne (avec ou sans `--config` au défaut) | `tests/unit/test_config.py` |
+| TU-72 | T8.4 | env définie + `--config` différent du défaut → `ValueError` (refus) | `tests/unit/test_config.py` |
+| TU-73 | T8.4 | env absente → `--config` si passé, sinon `./config` (inchangé) | `tests/unit/test_config.py` |
+| TU-74 | T8.4 | CLI : env épinglée + `--config` explicite → `SystemExit(2)` via `parser.error` | `tests/unit/test_config.py` |
+| TU-75 | T8.4 | env épinglée → journal `data/config_usage.log` écrit avec le répertoire épinglé | `tests/unit/test_config.py` |

@@ -93,6 +93,12 @@ personaldocagent query --ask "Quel est le montant de ma facture EDF de mars 2026
 personaldocagent query   # session interactive
 ```
 
+## Sécurité
+
+- **Épinglage de la configuration** : si la variable d'environnement `PERSONALDOCAGENT_CONFIG` est définie, elle désigne le répertoire de configuration et l'option `--config` est refusée (sauf si elle vaut la valeur par défaut `./config`). Ordre de résolution : `PERSONALDOCAGENT_CONFIG` > `--config` > `./config`.
+- **Journal d'audit** : à chaque lancement, le répertoire de config invoqué et les empreintes SHA-256 de ses fichiers YAML sont consignés dans `data/config_usage.log`.
+- **Limites** : il s'agit d'une protection contre les accidents (un `--config` oublié ne détourne pas le périmètre) ; la frontière de sécurité réelle reste le compte utilisateur du système d'exploitation.
+
 ## Tests
 
 ```bash

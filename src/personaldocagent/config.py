@@ -1,7 +1,7 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : config.py
-# Version      : 0.3.0
+# Version      : 0.4.0
 # Date         : 2026-12-08
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
@@ -9,6 +9,7 @@
 """Loading and validation of the external YAML configuration files."""
 
 import hashlib
+import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,6 +17,8 @@ from pathlib import Path
 import yaml
 
 DEFAULT_CONFIG_LOG = Path("data") / "config_usage.log"
+CONFIG_ENV_VAR = "PERSONALDOCAGENT_CONFIG"
+DEFAULT_CONFIG_DIR = Path("config")
 
 
 @dataclass
@@ -102,6 +105,21 @@ def log_config_usage(directory: Path, journal: Path = DEFAULT_CONFIG_LOG) -> Non
             f.write(f"{stamp} | config={directory} | {' '.join(entries) or '<no yaml file>'}\n")
     except OSError:
         pass
+
+
+def resolve_config_dir(config_arg: Path | None, env: dict | None = None) -> Path:
+    """Resolve the configuration directory: PERSONALDOCAGENT_CONFIG > --config > ./config (T8.4).
+
+    When the environment variable is set, it wins; an explicit --config different from the default
+    is refused (ValueError). A --config equal to the default is not refused.
+    """
+    env = os.environ if env is None else env
+    pinned = env.get(CONFIG_ENV_VAR)
+    if pinned:
+        if config_arg is not None and Path(config_arg) != DEFAULT_CONFIG_DIR:
+            raise ValueError(f"{CONFIG_ENV_VAR} is set: --config is refused (environment variable wins)")
+        return Path(pinned)
+    return Path(config_arg) if config_arg is not None else DEFAULT_CONFIG_DIR
 
 
 def load_config(directory: Path) -> Config:

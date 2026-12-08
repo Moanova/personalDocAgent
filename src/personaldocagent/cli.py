@@ -1,7 +1,7 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : cli.py
-# Version      : 0.10.0
+# Version      : 0.11.0
 # Date         : 2026-12-08
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
@@ -21,8 +21,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--config",
         type=Path,
-        default=Path("config"),
-        help="Directory of the YAML configuration files (default: ./config).",
+        default=None,
+        help="Directory of the YAML configuration files (default: ./config; refused when"
+        " PERSONALDOCAGENT_CONFIG is set, T8.4).",
     )
     parser.add_argument(
         "--base",
@@ -64,8 +65,12 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
 
-    from .config import log_config_usage
+    from .config import log_config_usage, resolve_config_dir
 
+    try:
+        args.config = resolve_config_dir(args.config)
+    except ValueError as exc:
+        parser.error(str(exc))
     log_config_usage(args.config)
 
     if args.command == "init-db":

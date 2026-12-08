@@ -93,6 +93,12 @@ personaldocagent query --ask "What is the amount of my March 2026 EDF invoice?"
 personaldocagent query   # interactive session
 ```
 
+## Security
+
+- **Configuration pinning**: when the `PERSONALDOCAGENT_CONFIG` environment variable is set, it designates the configuration directory and the `--config` option is refused (unless it equals the default `./config`). Resolution order: `PERSONALDOCAGENT_CONFIG` > `--config` > `./config`.
+- **Audit journal**: on every launch, the invoked configuration directory and the SHA-256 fingerprints of its YAML files are recorded in `data/config_usage.log`.
+- **Limits**: this protects against accidents (a stray `--config` cannot divert the perimeter); the real security boundary remains the operating-system user account.
+
 ## Tests
 
 ```bash
