@@ -862,3 +862,27 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - T7.4 (mémoire de contexte agent) ou T9.1 (UI Streamlit locale, EPIC E9) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-10 — Séance 48 : T7.5 implémentée (filtre catégorie sur classement courant + alignements Mermaid) (implémentation)
+
+### Actions réalisées
+- **T7.5 créée au kanban** (« En cours », EPIC E7, dépendances T7.1/T8.2) + fiche `docs/tasks/T7.5_filtre_categorie_courant.md` : correctif du filtre par catégorie de `search_documents` + alignements documentaires demandés.
+- **Correctif code** : `interrogation/tools.py` `_build_where` — clause catégorie complétée par `AND dc.valid_to IS NULL` (seul le classement courant matche, conforme à T8.2).
+- **Test** : TU-76 (`tests/unit/test_query_tools.py`, enregistré dans `tests/plan_tests.md`) — document reclassé : recherche par ancienne catégorie = vide, par nouvelle = le document. **153 tests passent** (2 runs stables), `pyflakes src` clean, `py_compile` OK.
+- **Doc** : `docs/conception/modèleDonnées.mmd` aligné sur les noms réels en base (`category`, `document_subject`, `document_category`, `issuer`, `source_file`, `date_added`, `status`, `value`, etc. — alias français supprimés) ; `docs/conception/modèleTraitement.mmd` : « Etape 5A - », « Etape 6 - », « Etape 7 - » ajoutés aux nœuds E5A/E6/E7.
+- Kanban T7.5 → « En revue » ; fiche mise à jour.
+
+### Décisions clés
+- T7.5 : un seul correctif + TU (pas de TI dédié, le TU couvre le filtre ; comportement CLI inchangé).
+- Alignements Mermaid limités au nommage demandé ; écart de schéma non traité (hors périmètre, noté dans la fiche) : `document.confidence`, `category.valid_from/valid_to`, `document_category.valid_to` absents du modèle de données.
+
+### Problèmes rencontrés
+- Aucun.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Revue utilisateur T7.5 (« En revue » → « Terminé ») ; puis T7.4 (mémoire de contexte) ou T9.1 (UI Streamlit, EPIC E9) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.

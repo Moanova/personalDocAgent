@@ -79,6 +79,22 @@ def test_search_documents_filters(conn):
     assert search_documents(conn, SearchFilters(status="to_destroy")) == []
 
 
+def test_search_documents_category_current_only(conn):
+    """TU-76: the category filter matches only the current classification (valid_to IS NULL)."""
+    assert [r["doc_id"] for r in search_documents(conn, SearchFilters(category_id=1))] == [1]
+    conn.execute("INSERT INTO category (label, depth, active) VALUES ('Sante', 2, 1)")
+    conn.execute(
+        "UPDATE document_category SET valid_to = '2026-12-10T00:00:00+00:00' WHERE doc_id = 1 AND category_id = 1"
+    )
+    conn.execute(
+        "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
+        " VALUES (1, 2, 1, '2026-12-10T00:00:00+00:00', NULL)"
+    )
+    conn.commit()
+    assert search_documents(conn, SearchFilters(category_id=1)) == []
+    assert [r["doc_id"] for r in search_documents(conn, SearchFilters(category_id=2))] == [1]
+
+
 def test_search_fulltext_fts(conn):
     """TU-47: FTS5 MATCH returns doc_id, title and an excerpt containing the match."""
     hits = search_fulltext(conn, "EDF")

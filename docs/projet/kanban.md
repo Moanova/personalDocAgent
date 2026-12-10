@@ -110,6 +110,7 @@ Recherche et question-réponse sur le fonds, distinct du pipeline par lots (cf. 
 | T7.2 | `interrogation/agent.py` v0.2.0 : boucle `ask()` (function calling, historique local persistable, prompt d'ancrage, journal), client injectable | T7.1, T4.1 |
 | T7.3 | CLI `query` (`--ask` one-shot + REPL interactif) + tests ; `test_cli.py` mis à jour (query n'est plus `NotImplementedError`) | T7.2, T2.4 |
 | T7.4 | Gestion de la mémoire de contexte de l'agent d'interrogation (purge/compaction de `data/query_history.json`, borne de l'historique réinjecté à chaque appel API) | T7.2, T7.3 |
+| T7.5 | Correctif : filtre par catégorie de `search_documents` restreint au classement courant (`valid_to IS NULL`) + alignements documentaires des modèles Mermaid (noms réels en base, références d'étapes E5A/E6/E7) | T7.1, T8.2 |
 
 
 ## E8 — Complément de la fiche documentaire et arbitrage P2
@@ -136,13 +137,13 @@ Interface simple en local (Streamlit) pour administrer et utiliser l'application
 # Tableau du kanban
 
 ## À faire
-T7.4
 T9.1
 
 ## En cours
 
 
 ## En revue
+T7.5
 
 
 ## Terminé
@@ -375,6 +376,12 @@ T8.4
 - **Livrables** : décision tracée (stratégie de compaction), code + tests (`interrogation/agent.py`, `cli.py`), doc.
 - **Critères d'acceptation** : l'historique réinjecté reste borné (nombre de messages et/ou taille), `pytest` vert, comportement de reset documenté.
 - **Dépendances** : T7.2, T7.3.
+
+## T7.5 — Filtre catégorie sur le classement courant + alignements documentaires des modèles Mermaid
+- **Objectif** : corriger le filtre par catégorie de `search_documents` (`interrogation/tools.py:30`) pour qu'il ne matche que le **classement courant** (`document_category.valid_to IS NULL`), conformément à la convention du reste de l'application (T8.2) — sinon une recherche par catégorie inclut les classements historiques après un `reclassify`. Alignements documentaires mineurs demandés en même temps : `docs/conception/modèleDonnées.mmd` — nommage des tables et colonnes aligné sur les noms réels en base (`category`, `document_subject`, `document_category`, `issuer`, `source_file`, `date_added`, `status`, etc.) ; `docs/conception/modèleTraitement.mmd` — référence de l'étape ajoutée dans le texte descriptif des nœuds E5A, E6, E7 (pattern « Etape N - ... »).
+- **Livrables** : correctif `interrogation/tools.py` + TU-76 (`tests/plan_tests.md`, `tests/unit/test_query_tools.py`) ; les deux fichiers `.mmd` alignés.
+- **Critères d'acceptation** : après reclassement (ligne historique clôturée), une recherche par l'ancienne catégorie ne renvoie plus le document ; `pytest` vert, `pyflakes src` clean.
+- **Dépendances** : T7.1, T8.2.
 
 ## T8.1 — Champs non renseignés de `document`/`issuer` et table `document_agent`
 - **Objectif** : décider puis implémenter le remplissage des colonnes et tables jamais renseignées en l'état du code — `document` : `dc_date`, `dc_type`, `dc_identifier`, `dc_language`, `dc_rights`, `reference` ; `issuer.linked_category` ; table `document_agent` (rôles creator/contributor hors émission : destinataire, tiers mentionnés, cf. `conception.md` §3.2) — et arbitrer le lien avec la priorité P2 de `conception.md` §8 (extraction typée par catégorie, ancrée sur `attributes`/`reference`). **Choix acté** : pas de recherche sémantique par embeddings (P2 parallèle) dans cette version du projet.

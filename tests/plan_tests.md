@@ -129,3 +129,7 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | TU-73 | T8.4 | env absente → `--config` si passé, sinon `./config` (inchangé) | `tests/unit/test_config.py` |
 | TU-74 | T8.4 | CLI : env épinglée + `--config` explicite → `SystemExit(2)` via `parser.error` | `tests/unit/test_config.py` |
 | TU-75 | T8.4 | env épinglée → journal `data/config_usage.log` écrit avec le répertoire épinglé | `tests/unit/test_config.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-76 | T7.5 | `search_documents` filtre catégorie : seul le classement courant (`valid_to IS NULL`) matche (reclassé → ancienne catégorie vide, nouvelle catégorie trouvée) | `tests/unit/test_query_tools.py` |

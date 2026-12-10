@@ -27,7 +27,8 @@ def _build_where(filters: dict) -> tuple[str, list]:
         params.append(filters["issuer_id"])
     if filters.get("category_id") is not None:
         clauses.append(
-            "EXISTS (SELECT 1 FROM document_category dc WHERE dc.doc_id = d.doc_id AND dc.category_id = ?)"
+            "EXISTS (SELECT 1 FROM document_category dc"
+            " WHERE dc.doc_id = d.doc_id AND dc.category_id = ? AND dc.valid_to IS NULL)"
         )
         params.append(filters["category_id"])
     if filters.get("date_from"):
