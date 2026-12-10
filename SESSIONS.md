@@ -886,3 +886,21 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Revue utilisateur T7.5 (« En revue » → « Terminé ») ; puis T7.4 (mémoire de contexte) ou T9.1 (UI Streamlit, EPIC E9) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-10 — Séance 49 : conception T7.6 « oubli d'un document » actée + kanban (T7.5 Terminé, T7.4/T7.6 À faire) (conception)
+
+### Actions réalisées
+- **Conception T7.6 actée avec l'utilisateur** (fonctionnalité « oubli ») : purge de la **base uniquement** par `doc_id` (fichier physique jamais touché, appli lecture seule), exclusion **unitaire** du `source_file` canonique dans `exclusions:` de `perimeter_access.yaml` (écrite avant la suppression, journalisée), CLI `forget --doc-id N` + outil agent `forget_document(doc_id)` avec double garde (prompt + vérification historique `user` + audit `data/forget.log`), idempotent. Décisions consignées dans la fiche `docs/tasks/T7.6_oubli_document.md` (D1-D5 + plan).
+- **Kanban** : T7.6 créée (« À faire » + description + ligne EPIC E7, dépendances T1.4/T7.3) ; T7.5 passée « Terminé » (validation utilisateur) ; T7.4 remise en « À faire » (retirée par erreur lors de la séance 48).
+- Aucun code modifié ; 153 tests inchangés.
+
+### Décisions clés
+- Oubli = `doc_id` ; purge cascade complète (pas d'archivage/statut) ; exclusion unitaire par fichier, écrite avant suppression ; outil agent avec garde prompt + code + audit.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Implémentation T7.6 (sur feu vert) ou T7.4 ; revue kanban ; push/PR sur instruction explicite.

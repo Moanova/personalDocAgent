@@ -111,6 +111,7 @@ Recherche et question-réponse sur le fonds, distinct du pipeline par lots (cf. 
 | T7.3 | CLI `query` (`--ask` one-shot + REPL interactif) + tests ; `test_cli.py` mis à jour (query n'est plus `NotImplementedError`) | T7.2, T2.4 |
 | T7.4 | Gestion de la mémoire de contexte de l'agent d'interrogation (purge/compaction de `data/query_history.json`, borne de l'historique réinjecté à chaque appel API) | T7.2, T7.3 |
 | T7.5 | Correctif : filtre par catégorie de `search_documents` restreint au classement courant (`valid_to IS NULL`) + alignements documentaires des modèles Mermaid (noms réels en base, références d'étapes E5A/E6/E7) | T7.1, T8.2 |
+| T7.6 | Oubli d'un document par `doc_id` : purge en cascade de la base (fichier jamais touché) + exclusion unitaire dans `perimeter_access.yaml` ; CLI `forget` + outil agent `forget_document` | T1.4, T7.3 |
 
 
 ## E8 — Complément de la fiche documentaire et arbitrage P2
@@ -137,13 +138,14 @@ Interface simple en local (Streamlit) pour administrer et utiliser l'application
 # Tableau du kanban
 
 ## À faire
+T7.4
+T7.6
 T9.1
 
 ## En cours
 
 
 ## En revue
-T7.5
 
 
 ## Terminé
@@ -173,6 +175,7 @@ T6.3
 T7.1
 T7.2
 T7.3
+T7.5
 T8.1
 T8.2
 T8.3
@@ -382,6 +385,13 @@ T8.4
 - **Livrables** : correctif `interrogation/tools.py` + TU-76 (`tests/plan_tests.md`, `tests/unit/test_query_tools.py`) ; les deux fichiers `.mmd` alignés.
 - **Critères d'acceptation** : après reclassement (ligne historique clôturée), une recherche par l'ancienne catégorie ne renvoie plus le document ; `pytest` vert, `pyflakes src` clean.
 - **Dépendances** : T7.1, T8.2.
+
+## T7.6 — Oubli d'un document (purge base + exclusion unitaire), CLI et outil agent
+- **Objectif** : permettre d'« oublier » un document déjà ingéré, identifié par son `doc_id` : purger toute référence en base (ligne `document` + tables filles + `conversion`/FTS par cascade) **sans jamais toucher au fichier physique** (application en lecture seule sur le système de fichiers), et enregistrer l'exclusion unitaire du fichier (son `source_file` canonique dans `exclusions:` de `perimeter_access.yaml`) pour empêcher toute ré-ingestion au prochain `pipeline`. Exposable en CLI (`forget --doc-id N`) et comme outil de l'agent conversationnel (`forget_document(doc_id=...)`).
+- **Décisions actées** (séance 49) : paramètre = `doc_id` uniquement (fichier non ingéré → exclusion manuelle YAML) ; purge complète, pas d'archivage, pas de statut, responsabilité utilisateur ; exclusion écrite **avant** la suppression (pas de fenêtre de résurrection), une entrée exacte par document, journalisée ; outil agent avec double garde (règle prompt système + vérification que le `doc_id` apparaît dans un message `user` de l'historique) et journal d'audit `data/forget.log` ; idempotent (doc_id inconnu → erreur, exclusion déjà présente → pas de doublon) ; le contrat E7 « 4 outils lecture seule » évolue (5ᵉ outil à effet de bord, `conception.md` §7 à mettre à jour).
+- **Livrables** : cœur `forget_document(conn, config_dir, doc_id)` (lecture ligne → écriture exclusion → DELETE cascade → rapport), CLI `forget --doc-id`, outil agent + `TOOL_SPECS` + garde dans `ask()`, audit `data/forget.log`, TU/TI + `tests/plan_tests.md`, README, `conception.md` §7, fiche.
+- **Critères d'acceptation** : purge cascade complète testée (FTS incluse) ; exclusion écrite, journalisée et effective (fichier non ré-ingéré au prochain `pipeline`) ; idempotence ; garde outil testée (doc_id non mentionné par l'utilisateur → refus) ; `pytest` vert, `pyflakes src` clean.
+- **Dépendances** : T1.4, T7.3.
 
 ## T8.1 — Champs non renseignés de `document`/`issuer` et table `document_agent`
 - **Objectif** : décider puis implémenter le remplissage des colonnes et tables jamais renseignées en l'état du code — `document` : `dc_date`, `dc_type`, `dc_identifier`, `dc_language`, `dc_rights`, `reference` ; `issuer.linked_category` ; table `document_agent` (rôles creator/contributor hors émission : destinataire, tiers mentionnés, cf. `conception.md` §3.2) — et arbitrer le lien avec la priorité P2 de `conception.md` §8 (extraction typée par catégorie, ancrée sur `attributes`/`reference`). **Choix acté** : pas de recherche sémantique par embeddings (P2 parallèle) dans cette version du projet.
