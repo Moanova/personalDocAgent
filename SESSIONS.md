@@ -838,3 +838,27 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Retours de tests utilisateur sur T8.1–T8.4 (« En revue » → « Terminé ») ; sinon T9.1 (UI Streamlit locale, EPIC E9) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-10 — Séance 47 : revue utilisateur EPIC E8 (T8.1–T8.4 validées → Terminé) + création T7.4 (validation)
+
+### Actions réalisées
+- **Revue utilisateur T8.1–T8.4, toutes validées** : T8.1 (champs `dc_*`/`dc_rights`/`document_agent` remplis ; `reference` et `issuer.linked_category` NULL conformes aux reports tracés D6/D7) ; T8.2 (`reclassify` 9→54 sur 6 documents avec `--deactivate-source` ; historique `valid_to` conforme : ancienne ligne clôturée, nouvelle ligne courante) ; T8.3 (`review` : 4 documents signalés repris, 0 still pending, 0 failed, fiches réécrites en base) ; T8.4 (épinglage `PERSONALDOCAGENT_CONFIG` : refus de `--config` explicite confirmé (exit 2) quand la variable est définie dans la session ; journal `data/config_usage.log` conforme).
+- **Kanban** : T8.1–T8.4 passées « Terminé » ; EPIC E8 clôturée. Fiches T8.1–T8.4 mises à jour. Commits locaux : 1324fee, 76e3e31.
+- **Nouvelle tâche T7.4** créée au kanban (« À faire », EPIC E7, dépendances T7.2/T7.3) : gestion de la mémoire de contexte de l'agent d'interrogation. Constats actés : l'historique `data/query_history.json` est chargé à chaque lancement de `query` et réinjecté **intégralement** à chaque appel API (`agent.py` `ask()`), sans purge ni compaction ; `MAX_TURNS = 10` ne borne que les tours d'outils par question (dépassement → `ValueError`, exit REPL « Erreur: ... », échange partiel persisté quand même). Commit local : 79beb7c.
+- **Vérifications code/bac à sable** : `load-tree` ne ferme jamais de catégorie et ne touche pas `document_category` (repro) ; `--config` accepte tout chemin, y compris absolu hors arborescence projet (test `/tmp/pda-config-test`) ; refus T8.4 reproduit (exit 2) avec la variable définie.
+
+### Décisions clés
+- T8.1–T8.4 validées par l'utilisateur → « Terminé » ; revue de l'EPIC E8 clôturée.
+- T7.4 créée pour borner la mémoire de contexte de l'agent d'interrogation (stratégie de purge/compaction à définir en conception).
+
+### Problèmes rencontrés
+- Confusions résolues avec l'utilisateur : chemins Windows (`~` non expansé par PowerShell ; `C:Users` = chemin relatif au lecteur, pas la racine) ; variable d'environnement non perçue par la session active (définie hors session → nouvelle fenêtre requise ; `$env:` dans la même fenêtre = effet immédiat).
+- Point noté, hors revue : le filtre par catégorie de `search_documents` (`interrogation/tools.py:30`) ne filtre pas `valid_to IS NULL` → une recherche par catégorie inclut aussi les classements historiques (à traiter : correctif ou nouvelle tâche, à décider).
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- T7.4 (mémoire de contexte agent) ou T9.1 (UI Streamlit locale, EPIC E9) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
