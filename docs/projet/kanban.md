@@ -109,6 +109,7 @@ Recherche et question-réponse sur le fonds, distinct du pipeline par lots (cf. 
 | T7.1 | `interrogation/tools.py` v0.2.0 : les 4 outils lecture seule (SQL/FTS5/whitelist JSON) | T1.2, T1.5, T3.1, T6.1 |
 | T7.2 | `interrogation/agent.py` v0.2.0 : boucle `ask()` (function calling, historique local persistable, prompt d'ancrage, journal), client injectable | T7.1, T4.1 |
 | T7.3 | CLI `query` (`--ask` one-shot + REPL interactif) + tests ; `test_cli.py` mis à jour (query n'est plus `NotImplementedError`) | T7.2, T2.4 |
+| T7.4 | Gestion de la mémoire de contexte de l'agent d'interrogation (purge/compaction de `data/query_history.json`, borne de l'historique réinjecté à chaque appel API) | T7.2, T7.3 |
 
 
 ## E8 — Complément de la fiche documentaire et arbitrage P2
@@ -135,6 +136,7 @@ Interface simple en local (Streamlit) pour administrer et utiliser l'application
 # Tableau du kanban
 
 ## À faire
+T7.4
 T9.1
 
 ## En cours
@@ -367,6 +369,12 @@ T8.3
 - **Livrables** : `cli.py` v0.7.0 — branche `query` (charge config/base, client paresseux, boucle REPL ou one-shot, historique persistée dans `data/query_history.json`) ; `tests/unit/test_cli.py` mis à jour (`query` n'est plus `NotImplementedError`).
 - **Critères d'acceptation** : TI-09 (CLI query avec client fake sur base seedée) ; `python -m personaldocagent query --ask "..."`.
 - **Dépendances** : T7.2, T2.4.
+
+## T7.4 — Gestion de la mémoire de contexte de l'agent d'interrogation
+- **Objectif** : borner la croissance de l'historique de conversation (`data/query_history.json`), réinjecté intégralement à chaque appel API dans `ask()` (`interrogation/agent.py`) : purge/compaction automatique (ex. conservation des N derniers échanges, résumé, ou option CLI de reset), pour éviter le dépassement de la fenêtre de contexte du modèle et l'ancrage sur un contexte périmé. Constat utilisateur 2026-12-10 (séance 47) : en l'état, aucune purge ni compaction ; `MAX_TURNS = 10` ne borne que les tours d'outils par question.
+- **Livrables** : décision tracée (stratégie de compaction), code + tests (`interrogation/agent.py`, `cli.py`), doc.
+- **Critères d'acceptation** : l'historique réinjecté reste borné (nombre de messages et/ou taille), `pytest` vert, comportement de reset documenté.
+- **Dépendances** : T7.2, T7.3.
 
 ## T8.1 — Champs non renseignés de `document`/`issuer` et table `document_agent`
 - **Objectif** : décider puis implémenter le remplissage des colonnes et tables jamais renseignées en l'état du code — `document` : `dc_date`, `dc_type`, `dc_identifier`, `dc_language`, `dc_rights`, `reference` ; `issuer.linked_category` ; table `document_agent` (rôles creator/contributor hors émission : destinataire, tiers mentionnés, cf. `conception.md` §3.2) — et arbitrer le lien avec la priorité P2 de `conception.md` §8 (extraction typée par catégorie, ancrée sur `attributes`/`reference`). **Choix acté** : pas de recherche sémantique par embeddings (P2 parallèle) dans cette version du projet.
