@@ -876,7 +876,7 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Décisions clés
 - T7.5 : un seul correctif + TU (pas de TI dédié, le TU couvre le filtre ; comportement CLI inchangé).
-- Alignements Mermaid limités au nommage demandé ; écart de schéma non traité (hors périmètre, noté dans la fiche) : `document.confidence`, `category.valid_from/valid_to`, `document_category.valid_to` absents du modèle de données.
+- Alignements Mermaid : nommage sur les noms réels en base + références E5A/E6/E7 ; puis, sur demande utilisateur, enrichissement du modèle de données avec les colonnes réelles ajoutées par T6.1/T8.2 (`document.confidence`, `category.valid_from/valid_to`, `document_category.valid_to`).
 
 ### Problèmes rencontrés
 - Aucun.

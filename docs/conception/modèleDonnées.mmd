@@ -24,6 +24,7 @@ erDiagram
         text status
         text reference
         text attributes
+        real confidence
     }
     DOCUMENT_AGENT["document_agent"] {
         integer doc_id FK
@@ -44,15 +45,18 @@ erDiagram
         text label
         integer depth
         integer active
+        text valid_from
+        text valid_to
     }
     DOCUMENT_CATEGORY["document_category"] {
         integer doc_id FK
         integer category_id FK
         integer is_primary
         text classification_date
+        text valid_to
     }
     ISSUER["issuer"] {
-        integer issuer_id PK "emetteur_id"
+        integer issuer_id PK
         text label
         text linked_category
     }
