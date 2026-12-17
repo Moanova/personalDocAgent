@@ -1,7 +1,7 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : cli.py
-# Version      : 0.13.0
+# Version      : 0.14.0
 # Date         : 2026-12-10
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
@@ -70,6 +70,14 @@ def main(argv: list[str] | None = None) -> int:
         "forget", help="Forget a document by doc_id: purge it from the database and exclude its file (T7.6)."
     )
     forget_parser.add_argument("--doc-id", type=int, required=True, help="Document id to forget.")
+    ui_parser = subcommands.add_parser("ui", help="Launch the local Streamlit UI, bound to 127.0.0.1 only (T9.1).")
+    ui_parser.add_argument(
+        "--server.address",
+        dest="server_address",
+        default="127.0.0.1",
+        choices=["127.0.0.1"],
+        help="Only 127.0.0.1 is accepted (local use, no network exposure).",
+    )
 
     args = parser.parse_args(argv)
 
@@ -230,5 +238,10 @@ def main(argv: list[str] | None = None) -> int:
             save_history(DEFAULT_HISTORY_PATH, history)
             conn.close()
         return 0
+
+    if args.command == "ui":
+        from .ui import launch_ui
+
+        return launch_ui()
 
     raise NotImplementedError(f"Command '{args.command}' is not implemented.")

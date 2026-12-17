@@ -15,6 +15,7 @@ dependencies = [
     "python-docx",
     "odfpy",
     "pyyaml",
+    "streamlit",
 ]
 
 [dependency-groups]

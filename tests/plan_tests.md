@@ -160,3 +160,12 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | TU-94 | T7.6 | Audit `data/forget.log` : une ligne par oubli (doc_id, titre, source_file, question) | `tests/unit/test_forget.py` |
 | TU-95 | T7.6 | `ask()` sans `config_dir` → `forget_document` refusé proprement (`{"error": ...}`) | `tests/unit/test_forget.py` |
 | TI-14 | T7.6 | CLI `forget --doc-id` bout en bout : purge + exclusion écrite + prochain `pipeline` ne ré-ingère pas (0 written) ; `doc_id` inconnu → exit 1 propre | `tests/integration/test_cli_forget.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-96 | T9.1 | `_validate_queries` : structure valide acceptée ; non-liste, SQL non-SELECT, `columns` invalides → `ValueError` | `tests/unit/test_app.py` |
+| TU-97 | T9.1 | `load_predefined_queries` : fichier absent → créé par copie du défaut ; invalide → fallback sur le défaut disque ; valide → utilisé | `tests/unit/test_app.py` |
+| TU-98 | T9.1 | `editable_config_files` : YAML + `predefined_queries.json` éditables ; `*.default.*` et `*.exemple` exclus | `tests/unit/test_app.py` |
+| TU-99 | T9.1 | `save_config_file` : YAML invalide → `ValueError`, fichier inchangé, pas de `.tmp` ; valide → écriture atomique + journal `config_usage.log` ; JSON requêtes non-SELECT → rien d'écrit | `tests/unit/test_app.py` |
+| TU-100 | T9.1 | `connect_ro` : connexion `mode=ro` lit mais refuse toute écriture | `tests/unit/test_app.py` |
+| TU-101 | T9.1 | `import app` ne lance pas le serveur (UI sous `__main__`) | `tests/unit/test_app.py` |

@@ -137,15 +137,13 @@ Interface simple en local (Streamlit) pour administrer et utiliser l'application
 
 # Tableau du kanban
 
-## À faire
-T9.1
-
 ## En cours
 
 
 ## En revue
 T7.4
 T7.6
+T9.1
 
 
 ## Terminé
