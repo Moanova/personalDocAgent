@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv venv
+      - run: uv sync --no-install-project --locked
+      - run: .venv/bin/python -m compileall -q src
+      - run: .venv/bin/python -m pyflakes src
+      - run: PYTHONPATH=src .venv/bin/python -m pytest tests/ -q

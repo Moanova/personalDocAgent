@@ -1,0 +1,24 @@
+# -------------------------------------------------------------------
+# Application  : personalDocAgent
+# Script       : agents.yaml
+# Version      : 0.2.0
+# Date         : 2026-12-10
+# Design       : TSC + Mistral Vibe
+# Build        : Mistral Vibe
+# -------------------------------------------------------------------
+# Agent settings: Mistral API access (name of the environment variable holding
+# the key, never the key itself), model choices per agent-driven step, and the
+# language the query agent must answer in.
+api_key_env: MISTRAL_API_KEY
+ocr_model: mistral-ocr-latest
+analysis_model: mistral-large-latest
+query_model: mistral-large-latest
+query_answer_language: French
+# Query conversation memory bounds (T7.4): compaction triggers when the history
+# exceeds query_history_max_blocks exchange blocks OR when the last API call
+# consumed more than query_history_max_prompt_tokens prompt tokens.
+# query_history_keep_blocks recent blocks are always kept verbatim after compaction.
+query_history_max_blocks: 25
+query_history_max_prompt_tokens: 64000
+query_history_keep_blocks: 5
+summary_max_tokens: 1024
