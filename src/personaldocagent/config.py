@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : config.py
-# Version      : 0.4.0
-# Date         : 2026-12-08
+# Version      : 0.5.0
+# Date         : 2026-12-10
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
@@ -49,13 +49,18 @@ class AnalysisPolicy:
 
 @dataclass
 class AgentsConfig:
-    """Agent settings: API key environment variable, model choices, query answer language."""
+    """Agent settings: API key environment variable, model choices, query answer language,
+    and the query conversation memory bounds (T7.4)."""
 
     api_key_env: str = "MISTRAL_API_KEY"
     ocr_model: str = "mistral-ocr-latest"
     analysis_model: str = "mistral-large-latest"
     query_model: str = "mistral-large-latest"
     query_answer_language: str = "French"
+    query_history_max_blocks: int = 25
+    query_history_max_prompt_tokens: int = 64000
+    query_history_keep_blocks: int = 5
+    summary_max_tokens: int = 1024
 
 
 @dataclass

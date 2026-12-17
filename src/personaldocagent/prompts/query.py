@@ -1,14 +1,39 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : prompts/query.py
-# Version      : 0.2.0
-# Date         : 2026-12-07
+# Version      : 0.3.0
+# Date         : 2026-12-10
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
-"""Versioned system prompt for the query agent (answer language from configuration, anchored to documents)."""
+"""Versioned prompts for the query agent: system prompt (anchored answers) and
+conversation summary prompt (T7.4 context memory compaction)."""
 
 PROMPT_VERSION = "2.0.0"
+SUMMARY_PROMPT_VERSION = "1.0.0"
+
+SUMMARY_PREFIX = "[Conversation summary]"
+
+
+def build_summary_prompt(language: str = "French", prefix: str = SUMMARY_PREFIX) -> str:
+    """Build the summarization prompt used to compact the query conversation history (T7.4).
+
+    The summary keeps only the thematic memory of the session (document typologies, question
+    types, topics, decisions/preferences) — never document identifiers or titles, which stay
+    available verbatim in the most recent exchanges and via the search tools.
+    """
+    return f"""You are the conversation summarizer of a query assistant over a personal document collection.
+Summarize the conversation below as concisely as possible, in {language}, in at most 300 words.
+Keep only the thematic memory of the session:
+- the typologies of documents handled,
+- the types of questions asked,
+- the topics discussed,
+- the decisions taken and the preferences expressed by the user.
+Do NOT retain document identifiers or titles: the most recent exchanges remain available
+verbatim, and any document can be found again with the search tools.
+Merge redundancies and ignore procedural details (tool calls and their raw results).
+Output plain text only, starting with the marker line: {prefix}
+"""
 
 
 def build_system_prompt(language: str = "French") -> str:

@@ -1,12 +1,13 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : interrogation/agent.py
-# Version      : 0.3.0
-# Date         : 2026-12-07
+# Version      : 0.4.0
+# Date         : 2026-12-10
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
-"""Query agent: chat.completions loop with function calling, history kept locally."""
+"""Query agent: chat.completions loop with function calling, history kept locally,
+with bounded context memory (T7.4: compaction by summary + usage sidecar)."""
 
 import json
 import sqlite3
@@ -15,12 +16,13 @@ from pathlib import Path
 
 from ..analysis import _client
 from ..config import AgentsConfig
-from ..prompts.query import build_system_prompt
+from ..prompts.query import SUMMARY_PREFIX, build_summary_prompt, build_system_prompt
 from . import tools as query_tools
 
 MAX_TURNS = 10
 DEFAULT_HISTORY_PATH = Path("data") / "query_history.json"
 DEFAULT_QUERY_LOG = Path("data") / "query.log"
+DEFAULT_USAGE_PATH = Path("data") / "query_usage.json"
 
 TOOL_SPECS = [
     {
@@ -135,6 +137,128 @@ def load_history(path: Path) -> list:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def load_usage(path: Path = DEFAULT_USAGE_PATH) -> dict:
+    """Load the usage sidecar (prompt tokens of the last API call); empty dict if absent (T7.4)."""
+    path = Path(path)
+    if not path.is_file():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_usage(prompt_tokens: int, path: Path = DEFAULT_USAGE_PATH) -> None:
+    """Persist the usage sidecar so the token bound stays active across sessions (T7.4)."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    path.write_text(
+        json.dumps({"prompt_tokens": int(prompt_tokens), "updated_at": stamp}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+
+def _save_usage_from_response(response, path: Path) -> None:
+    """Record response.usage.prompt_tokens in the sidecar when the API reports it."""
+    usage = getattr(response, "usage", None)
+    prompt_tokens = getattr(usage, "prompt_tokens", None) if usage is not None else None
+    if prompt_tokens is not None:
+        save_usage(prompt_tokens, path)
+
+
+def split_blocks(messages: list) -> list[list[dict]]:
+    """Split a message list into exchange blocks (T7.4): a block starts at a user message and
+    runs through the following assistant/tool messages, up to the next user message."""
+    blocks: list[list[dict]] = []
+    current: list[dict] | None = None
+    for m in messages:
+        if m.get("role") == "user":
+            if current:
+                blocks.append(current)
+            current = [m]
+        elif current is not None:
+            current.append(m)
+    if current:
+        blocks.append(current)
+    return blocks
+
+
+def _conversation_body(messages: list) -> list:
+    """Message list without the leading system prompt and without a leading summary message."""
+    body = messages[1:] if messages and messages[0].get("role") == "system" else list(messages)
+    if (
+        body
+        and body[0].get("role") == "assistant"
+        and str(body[0].get("content") or "").startswith(SUMMARY_PREFIX)
+    ):
+        body = body[1:]
+    return body
+
+
+def _summarize(previous_summary: str | None, tranche: list[list[dict]], client, agents: AgentsConfig) -> str:
+    """One dedicated completion (no tools) that re-summarizes the previous summary plus the
+    older blocks into a single cumulative thematic summary (T7.4)."""
+    parts = []
+    if previous_summary:
+        parts.append(f"PREVIOUS SUMMARY:\n{previous_summary}")
+    for block in tranche:
+        for m in block:
+            if m.get("role") in ("user", "assistant"):
+                parts.append(f"{m['role']}: {_content_to_text(m.get('content'))}")
+    response = client.chat.complete(
+        model=agents.query_model,
+        messages=[
+            {
+                "role": "system",
+                "content": build_summary_prompt(agents.query_answer_language, SUMMARY_PREFIX),
+            },
+            {"role": "user", "content": "\n".join(parts)},
+        ],
+        max_tokens=agents.summary_max_tokens,
+    )
+    return _content_to_text(response.choices[0].message.content)
+
+
+def compact_history(messages: list, client, agents: AgentsConfig) -> None:
+    """Compaction in place (T7.4): keep the system prompt, regenerate one cumulative summary
+    (previous summary + older blocks) and keep the last query_history_keep_blocks blocks verbatim.
+    Never splits a block, so no tool sequence is ever cut in half."""
+    head = []
+    rest = list(messages)
+    if rest and rest[0].get("role") == "system":
+        head = [rest[0]]
+        rest = rest[1:]
+    previous_summary = None
+    if (
+        rest
+        and rest[0].get("role") == "assistant"
+        and str(rest[0].get("content") or "").startswith(SUMMARY_PREFIX)
+    ):
+        previous_summary = rest[0]["content"]
+        rest = rest[1:]
+    blocks = split_blocks(rest)
+    keep = blocks[-agents.query_history_keep_blocks :] if agents.query_history_keep_blocks > 0 else []
+    tranche = blocks[: len(blocks) - len(keep)] if keep else blocks
+    if not tranche:
+        return
+    summary_text = _summarize(previous_summary, tranche, client, agents)
+    if not summary_text.startswith(SUMMARY_PREFIX):
+        summary_text = f"{SUMMARY_PREFIX}\n{summary_text}"
+    summary_msg = {"role": "assistant", "content": summary_text}
+    kept = [m for b in keep for m in b]
+    messages[:] = head + [summary_msg] + kept
+
+
+def maybe_compact(messages: list, client, agents: AgentsConfig, usage_path: Path = DEFAULT_USAGE_PATH) -> bool:
+    """Compact the history in place when a bound is exceeded (T7.4): more than
+    query_history_max_blocks exchange blocks, or a last API call above
+    query_history_max_prompt_tokens prompt tokens. Returns True when compacted."""
+    n_blocks = len(split_blocks(_conversation_body(messages)))
+    last_tokens = int(load_usage(usage_path).get("prompt_tokens", 0))
+    if n_blocks > agents.query_history_max_blocks or last_tokens > agents.query_history_max_prompt_tokens:
+        compact_history(messages, client, agents)
+        return True
+    return False
+
+
 def _log_query(question: str, answer: str, journal: Path = DEFAULT_QUERY_LOG) -> None:
     """Append the question/answer pair to the query journal."""
     journal = Path(journal)
@@ -150,13 +274,16 @@ def ask(
     conn: sqlite3.Connection | None = None,
     client=None,
     agents: AgentsConfig | None = None,
+    usage_path: Path = DEFAULT_USAGE_PATH,
 ) -> str:
     """Answer a question about the collection by orchestrating the read-only tools.
 
     The message history (list of dicts) is updated in place when provided; persist it with
-    save_history(). The model, the API key environment variable and the answer language come
-    from the agents configuration (defaults when not provided). Returns the final assistant
-    answer (anchored to doc_id + title).
+    save_history(). Before the API call, the history is compacted when a memory bound is
+    exceeded (T7.4: blocks count or last prompt tokens from the usage sidecar); after each
+    call, response.usage.prompt_tokens is recorded in the sidecar. The model, the API key
+    environment variable and the answer language come from the agents configuration
+    (defaults when not provided). Returns the final assistant answer (doc_id + title).
     """
     if conn is None:
         raise ValueError("ask() requires an open database connection (conn)")
@@ -165,6 +292,7 @@ def ask(
     if client is None:
         client = _client(agents.api_key_env)
     messages = history if history is not None else []
+    maybe_compact(messages, client, agents, usage_path)
     system_message = {"role": "system", "content": build_system_prompt(agents.query_answer_language)}
     if messages and messages[0].get("role") == "system":
         messages[0] = system_message
@@ -173,6 +301,7 @@ def ask(
     messages.append({"role": "user", "content": question})
     for _ in range(MAX_TURNS):
         response = client.chat.complete(model=agents.query_model, messages=messages, tools=TOOL_SPECS)
+        _save_usage_from_response(response, usage_path)
         message = response.choices[0].message
         tool_calls = getattr(message, "tool_calls", None)
         messages.append(

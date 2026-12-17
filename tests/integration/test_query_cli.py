@@ -39,9 +39,12 @@ def _tool_call(tid: str, name: str, arguments: dict) -> SimpleNamespace:
     )
 
 
-def _response(content: str | None = None, tool_calls=None) -> SimpleNamespace:
+def _response(content: str | None = None, tool_calls=None, prompt_tokens: int | None = None) -> SimpleNamespace:
     message = SimpleNamespace(content=content, tool_calls=tool_calls)
-    return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+    usage = None
+    if prompt_tokens is not None:
+        usage = SimpleNamespace(prompt_tokens=prompt_tokens, completion_tokens=1, total_tokens=prompt_tokens + 1)
+    return SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=usage)
 
 
 class _FakeClient:
@@ -49,8 +52,10 @@ class _FakeClient:
 
     def __init__(self, responses: list):
         self.responses = list(responses)
+        self.calls = []
 
-        def complete(*, model, messages, tools=None, response_format=None):
+        def complete(*, model, messages, tools=None, response_format=None, max_tokens=None):
+            self.calls.append({"messages": [dict(m) for m in messages], "tools": tools})
             assert self.responses, "fake client ran out of scripted responses"
             return self.responses.pop(0)
 
@@ -100,3 +105,47 @@ def test_query_one_shot_answers_with_doc_anchor(tmp_path, monkeypatch, capsys, s
     assert history[-1]["content"] == "123,45 EUR [doc 1 - Facture EDF mars]."
     journal = (tmp_path / "data" / "query.log").read_text(encoding="utf-8")
     assert "Montant de la facture EDF ?" in journal
+
+
+def test_query_compacts_oversized_history(tmp_path, monkeypatch, capsys, seeded_base):
+    """TI-13 (T7.4): a persisted history above query_history_max_blocks is compacted before the
+    API call: summary call without tools, then the answer; the persisted history holds the marked
+    summary at position 1 and the kept blocks verbatim."""
+    monkeypatch.chdir(tmp_path)
+    cfg = tmp_path / "config"
+    _write_config(cfg)
+    agents_yaml = (cfg / "agents.yaml").read_text(encoding="utf-8")
+    agents_yaml += (
+        "query_history_max_blocks: 1\nquery_history_max_prompt_tokens: 64000\n"
+        "query_history_keep_blocks: 1\nsummary_max_tokens: 64\n"
+    )
+    (cfg / "agents.yaml").write_text(agents_yaml, encoding="utf-8")
+    data = tmp_path / "data"
+    data.mkdir(exist_ok=True)
+    old_history = [{"role": "system", "content": "sys"}]
+    for i in range(3):
+        old_history.append({"role": "user", "content": f"q{i}"})
+        old_history.append({"role": "assistant", "content": f"a{i}"})
+    (data / "query_history.json").write_text(json.dumps(old_history), encoding="utf-8")
+    client = _FakeClient(
+        [
+            _response(content="Résumé: sujets = factures.", prompt_tokens=100),
+            _response(content="Réponse [doc 1 - Facture EDF mars].", prompt_tokens=200),
+        ]
+    )
+    monkeypatch.setattr(
+        "personaldocagent.interrogation.agent._client", lambda *args, **kwargs: client
+    )
+    rc = main(["--config", str(cfg), "--base", str(seeded_base), "query", "--ask", "Et le montant ?"])
+    assert rc == 0
+    assert "[doc 1 - Facture EDF mars]" in capsys.readouterr().out
+    assert client.calls[0]["tools"] is None
+    assert client.calls[1]["tools"] is not None
+    history = json.loads((data / "query_history.json").read_text(encoding="utf-8"))
+    assert history[0]["role"] == "system"
+    assert history[1]["role"] == "assistant"
+    assert history[1]["content"].startswith("[Conversation summary]")
+    assert "Résumé: sujets = factures." in history[1]["content"]
+    assert {"role": "user", "content": "q2"} in history
+    usage = json.loads((data / "query_usage.json").read_text(encoding="utf-8"))
+    assert usage["prompt_tokens"] == 200

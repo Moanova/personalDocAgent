@@ -133,3 +133,19 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
 | TU-76 | T7.5 | `search_documents` filtre catégorie : seul le classement courant (`valid_to IS NULL`) matche (reclassé → ancienne catégorie vide, nouvelle catégorie trouvée) | `tests/unit/test_query_tools.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-77 | T7.4 | `split_blocks` : découpe en blocs d'échange (user + séquence tool + assistant final = 1 bloc) | `tests/unit/test_query_history.py` |
+| TU-78 | T7.4 | Déclenchement par blocs (> `query_history_max_blocks`) : appel de résumé (sans tools, `max_tokens`) avant l'appel normal ; résumé = message `assistant` marqué en position 1 | `tests/unit/test_query_history.py` |
+| TU-79 | T7.4 | Déclenchement par tokens : sidecar `usage.prompt_tokens` > seuil → compaction au `ask()` suivant même avec peu de blocs | `tests/unit/test_query_history.py` |
+| TU-80 | T7.4 | Sous les deux seuils → aucune compaction, historique inchangé | `tests/unit/test_query_history.py` |
+| TU-81 | T7.4 | `compact_history` : [system][résumé marqué][K derniers blocs verbatim] ; l'appel de résumé reçoit le résumé précédent + la tranche | `tests/unit/test_query_history.py` |
+| TU-82 | T7.4 | Re-résumé : 2e compaction ré-ingère le résumé précédent (R + tranche → R′) | `tests/unit/test_query_history.py` |
+| TU-83 | T7.4 | Aucune coupure au milieu d'une séquence tool (payload API et historique persisté valides) | `tests/unit/test_query_history.py` |
+| TU-84 | T7.4 | Sidecar usage : `prompt_tokens` persisté après chaque appel, relu par `load_usage` (absent → `{}`) | `tests/unit/test_query_history.py` |
+| TU-85 | T7.4 | CLI `reset-query` : supprime `query_history.json` + `query_usage.json`, idempotent | `tests/unit/test_query_history.py` |
+| TU-86 | T7.4 | Historique compacté reste persistable (save/load JSON roundtrip) | `tests/unit/test_query_history.py` |
+| TU-87 | T7.4 | Config : bornes mémoire depuis `agents.yaml` ; defaults de la dataclass = YAML livré | `tests/unit/test_query_history.py` |
+| TU-88 | T7.4 | Prompt de résumé versionné : marqueur, langue injectée, borne de longueur | `tests/unit/test_query_history.py` |
+| TI-13 | T7.4 | CLI `query --ask` bout en bout : historique persisté trop grand → compaction (appel sans tools) puis réponse ; historique persisté avec résumé en position 1 + blocs conservés ; sidecar usage écrit | `tests/integration/test_query_cli.py` |

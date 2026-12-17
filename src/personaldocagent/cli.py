@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : cli.py
-# Version      : 0.11.0
-# Date         : 2026-12-08
+# Version      : 0.12.0
+# Date         : 2026-12-10
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
@@ -61,6 +61,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     subcommands.add_parser(
         "review", help="Targeted rework (E6, T8.3): re-analyze only the documents flagged by pending_review."
+    )
+    subcommands.add_parser(
+        "reset-query",
+        help="Clear the query conversation memory (history + usage sidecar) (T7.4).",
     )
 
     args = parser.parse_args(argv)
@@ -157,6 +161,20 @@ def main(argv: list[str] | None = None) -> int:
                 f"{report['pending_issuers']} pending issuer(s), "
                 f"{report['low_confidence']} low-confidence"
             )
+        return 0
+
+    if args.command == "reset-query":
+        from .interrogation.agent import DEFAULT_HISTORY_PATH, DEFAULT_USAGE_PATH
+
+        removed = []
+        for path in (DEFAULT_HISTORY_PATH, DEFAULT_USAGE_PATH):
+            if path.is_file():
+                path.unlink()
+                removed.append(str(path))
+        if removed:
+            print(f"Removed: {', '.join(removed)}")
+        else:
+            print("Nothing to remove: no query memory files found.")
         return 0
 
     if args.command == "query":
