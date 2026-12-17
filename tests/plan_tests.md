@@ -169,3 +169,7 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | TU-99 | T9.1 | `save_config_file` : YAML invalide → `ValueError`, fichier inchangé, pas de `.tmp` ; valide → écriture atomique + journal `config_usage.log` ; JSON requêtes non-SELECT → rien d'écrit | `tests/unit/test_app.py` |
 | TU-100 | T9.1 | `connect_ro` : connexion `mode=ro` lit mais refuse toute écriture | `tests/unit/test_app.py` |
 | TU-101 | T9.1 | `import app` ne lance pas le serveur (UI sous `__main__`) | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-102 | T9.1 (fix CI) | `iter_allowed_files` : parcours trié (déterministe), indépendant de l'ordre de création des fichiers | `tests/unit/test_perimeter.py` |

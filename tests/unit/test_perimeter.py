@@ -118,3 +118,16 @@ def test_log_rejection_writes_timestamped_line(tree, tmp_path):
     content = journal.read_text(encoding="utf-8")
     assert "outside_perimeter" in content
     assert str(outside.resolve()) in content
+
+
+def test_iter_allowed_files_is_sorted_regardless_of_creation_order(tmp_path):
+    """TU-102 (T9.1 fix): the walk is deterministic (sorted), so ingestion order and doc_id
+    assignment do not depend on the file system's directory order (CI failure 2026-12-17)."""
+    root = tmp_path / "collection"
+    root.mkdir()
+    (root / "b.txt").write_text("x", encoding="utf-8")
+    (root / "a.txt").write_text("x", encoding="utf-8")
+    (root / "sub").mkdir()
+    (root / "sub" / "c.txt").write_text("x", encoding="utf-8")
+    files = [p.name for p in iter_allowed_files(root, perimeter(root))]
+    assert files == ["a.txt", "b.txt", "c.txt"]

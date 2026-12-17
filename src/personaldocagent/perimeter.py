@@ -1,8 +1,8 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : perimeter.py
-# Version      : 0.3.0
-# Date         : 2026-11-12
+# Version      : 0.4.0
+# Date         : 2026-12-17
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
@@ -78,13 +78,15 @@ def is_allowed(path: Path, perimeter: PerimeterConfig) -> bool:
 
 
 def iter_allowed_files(root: Path, perimeter: PerimeterConfig) -> Iterator[Path]:
-    """Recursively walk an allowed root: stops inside excluded directories, yields only allowed files."""
+    """Recursively walk an allowed root in deterministic (sorted) order, so that ingestion order
+    and doc_id assignment do not depend on the file system. Stops inside excluded directories,
+    yields only allowed files."""
     root = Path(root).resolve()
     if not is_allowed(root, perimeter):
         return
     for dirpath, dirnames, filenames in os.walk(root, followlinks=perimeter.follow_symlinks):
-        dirnames[:] = [d for d in dirnames if not _is_excluded(Path(dirpath) / d, perimeter.exclusions)]
-        for name in filenames:
+        dirnames[:] = sorted(d for d in dirnames if not _is_excluded(Path(dirpath) / d, perimeter.exclusions))
+        for name in sorted(filenames):
             path = Path(dirpath) / name
             if is_allowed(path, perimeter):
                 yield path
