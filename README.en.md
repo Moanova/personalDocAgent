@@ -78,6 +78,7 @@ Placed before the subcommand:
 | `pipeline` | `--analyze` | Index the documents of the allowed perimeter: step 0 acquisition (direct read or Mistral OCR depending on `config/routing.yaml`), step 1 saving of the documents and their extracted text into the database. With `--analyze`: step 2 model-driven content analysis, issuer matching, full record writing and quality report. |
 | `query` | `--ask "..."` | Query the collection in natural language; answers are anchored to documents (doc_id + title) and written in the language set by `config/agents.yaml` (`query_answer_language`). Without `--ask`, interactive session (end with `exit`, `quit` or Ctrl-D). History in `data/query_history.json`, query journal in `data/query.log`. **Bounded context memory**: beyond a threshold (number of exchanges or tokens of the last call, `agents.yaml`), the older history is compacted into a thematic summary placed at the top of the history; recent exchanges stay verbatim. |
 | `reset-query` | — | Clear the `query` conversation memory (`data/query_history.json` + sidecar `data/query_usage.json`). Idempotent. |
+| `forget` | `--doc-id N` | Forget a document: purge the database (cascade, FTS included) and exclude its source file from future re-ingestion (`exclusions:` of `perimeter_access.yaml`, written before deletion); the physical file is never touched. Audit in `data/forget.log`. Also exposed as a `query` agent tool (`forget_document`), with a double guard. |
 
 ### Examples
 

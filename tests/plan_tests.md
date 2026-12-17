@@ -149,3 +149,14 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | TU-87 | T7.4 | Config : bornes mémoire depuis `agents.yaml` ; defaults de la dataclass = YAML livré | `tests/unit/test_query_history.py` |
 | TU-88 | T7.4 | Prompt de résumé versionné : marqueur, langue injectée, borne de longueur | `tests/unit/test_query_history.py` |
 | TI-13 | T7.4 | CLI `query --ask` bout en bout : historique persisté trop grand → compaction (appel sans tools) puis réponse ; historique persisté avec résumé en position 1 + blocs conservés ; sidecar usage écrit | `tests/integration/test_query_cli.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-89 | T7.6 | `forget_document` : purge cascade complète (tables filles + `conversion` + FTS via triggers) | `tests/unit/test_forget.py` |
+| TU-90 | T7.6 | Exclusion unitaire écrite dans `perimeter_access.yaml` (rechargement valide), fichier exclu (`is_allowed` False), empreinte journalisée dans `config_usage.log` | `tests/unit/test_forget.py` |
+| TU-91 | T7.6 | Idempotence : exclusion jamais dupliquée ; 2e forget sur doc purgé → `ValueError` | `tests/unit/test_forget.py` |
+| TU-92 | T7.6 | `doc_id` inconnu → `ValueError("unknown doc_id: N")` | `tests/unit/test_forget.py` |
+| TU-93 | T7.6 | Garde outil via `ask()` : `forget_document` refusé (`{"error": ...}`) si le `doc_id` n'apparaît pas comme entier isolé dans un message `user` ; sinon purge effective | `tests/unit/test_forget.py` |
+| TU-94 | T7.6 | Audit `data/forget.log` : une ligne par oubli (doc_id, titre, source_file, question) | `tests/unit/test_forget.py` |
+| TU-95 | T7.6 | `ask()` sans `config_dir` → `forget_document` refusé proprement (`{"error": ...}`) | `tests/unit/test_forget.py` |
+| TI-14 | T7.6 | CLI `forget --doc-id` bout en bout : purge + exclusion écrite + prochain `pipeline` ne ré-ingère pas (0 written) ; `doc_id` inconnu → exit 1 propre | `tests/integration/test_cli_forget.py` |

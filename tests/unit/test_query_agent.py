@@ -99,7 +99,13 @@ def test_ask_dispatches_tool_calls_and_returns_anchored_answer(conn, tmp_path, m
     assert fts_msg[0]["doc_id"] == 1 and "EDF" in fts_msg[0]["excerpt"]
     assert history[6]["role"] == "assistant" and history[6]["content"] == answer
     advertised = {t["function"]["name"] for t in client.calls[0]["tools"]}
-    assert advertised == {"search_documents", "search_fulltext", "read_document", "aggregate"}
+    assert advertised == {
+        "search_documents",
+        "search_fulltext",
+        "read_document",
+        "aggregate",
+        "forget_document",
+    }
 
 
 def test_history_and_query_journal_are_persisted(conn, tmp_path, monkeypatch):

@@ -78,6 +78,7 @@ Placées avant la sous-commande :
 | `pipeline` | `--analyze` | Indexe les documents du périmètre autorisé : étape 0 acquisition (lecture directe ou OCR Mistral selon `config/routing.yaml`), étape 1 sauvegarde des documents et de leur texte extrait dans la base de données. Avec `--analyze` : étape 2 analyse de contenu par le modèle, rattachement des émetteurs, écriture des fiches complètes et rapport de qualité. |
 | `query` | `--ask "..."` | Interroge le fonds en langage naturel ; les réponses sont ancrées aux documents (doc_id + titre) et rédigées dans la langue de `config/agents.yaml` (`query_answer_language`). Sans `--ask`, session interactive (fin par `exit`, `quit` ou Ctrl-D). Historique dans `data/query_history.json`, journal des requêtes dans `data/query.log`. **Mémoire de contexte bornée** : au-delà d'un seuil (nombre d'échanges ou tokens du dernier appel, `agents.yaml`), l'historique ancien est compacté en un résumé thématique placé en tête de l'historique ; les échanges récents restent verbatim. |
 | `reset-query` | — | Vide la mémoire de conversation de `query` (`data/query_history.json` + sidecar `data/query_usage.json`). Idempotent. |
+| `forget` | `--doc-id N` | Oublie un document : purge la base (cascade, FTS comprise) et exclut son fichier source de toute ré-ingestion (`exclusions:` de `perimeter_access.yaml`, écrit avant la suppression) ; le fichier physique n'est jamais touché. Audit dans `data/forget.log`. Également exposé comme outil de l'agent `query` (`forget_document`), avec double garde. |
 
 ### Exemples
 

@@ -1,7 +1,7 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : prompts/query.py
-# Version      : 0.3.0
+# Version      : 0.4.0
 # Date         : 2026-12-10
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
@@ -9,7 +9,7 @@
 """Versioned prompts for the query agent: system prompt (anchored answers) and
 conversation summary prompt (T7.4 context memory compaction)."""
 
-PROMPT_VERSION = "2.0.0"
+PROMPT_VERSION = "2.1.0"
 SUMMARY_PROMPT_VERSION = "1.0.0"
 
 SUMMARY_PREFIX = "[Conversation summary]"
@@ -46,6 +46,9 @@ Rules:
   e.g. [doc 3 - Facture EDF mars 2026].
 - Never mention or invent file system paths; the tools never return any.
 - If the tools return nothing, say so explicitly instead of guessing.
+- forget_document(doc_id) purges a document from the database and excludes its source file from
+  future indexing: call it ONLY when the user explicitly asks to forget a document and has
+  given its doc_id in this conversation; never invent a doc_id.
 
 Example:
 user: "What is the amount of my March 2026 EDF invoice?"

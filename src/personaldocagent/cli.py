@@ -1,7 +1,7 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : cli.py
-# Version      : 0.12.0
+# Version      : 0.13.0
 # Date         : 2026-12-10
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
@@ -66,6 +66,10 @@ def main(argv: list[str] | None = None) -> int:
         "reset-query",
         help="Clear the query conversation memory (history + usage sidecar) (T7.4).",
     )
+    forget_parser = subcommands.add_parser(
+        "forget", help="Forget a document by doc_id: purge it from the database and exclude its file (T7.6)."
+    )
+    forget_parser.add_argument("--doc-id", type=int, required=True, help="Document id to forget.")
 
     args = parser.parse_args(argv)
 
@@ -177,6 +181,24 @@ def main(argv: list[str] | None = None) -> int:
             print("Nothing to remove: no query memory files found.")
         return 0
 
+    if args.command == "forget":
+        from .db.connection import connect
+        from .interrogation.tools import forget_document
+
+        conn = connect(args.base)
+        try:
+            report = forget_document(conn, args.doc_id, args.config)
+        except ValueError as exc:
+            print(f"Erreur: {exc}")
+            return 1
+        finally:
+            conn.close()
+        print(
+            f"Forgot document {report['doc_id']} ({report['title']}); "
+            f"source file excluded from future indexing: {report['source_file']}"
+        )
+        return 0
+
     if args.command == "query":
         from .config import load_config
         from .db.connection import connect
@@ -187,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
         history = load_history(DEFAULT_HISTORY_PATH)
         try:
             if args.ask is not None:
-                print(ask(args.ask, history=history, conn=conn, agents=agents))
+                print(ask(args.ask, history=history, conn=conn, agents=agents, config_dir=args.config))
             else:
                 print("Interactive query mode (type 'exit' or 'quit', or Ctrl-D, to leave).")
                 while True:
@@ -201,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
                     if question.lower() in ("exit", "quit"):
                         break
                     try:
-                        print(ask(question, history=history, conn=conn, agents=agents))
+                        print(ask(question, history=history, conn=conn, agents=agents, config_dir=args.config))
                     except Exception as exc:
                         print(f"Erreur: {exc}")
         finally:

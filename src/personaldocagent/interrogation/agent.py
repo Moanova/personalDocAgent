@@ -1,7 +1,7 @@
 # -------------------------------------------------------------------
 # Application  : personalDocAgent
 # Script       : interrogation/agent.py
-# Version      : 0.4.0
+# Version      : 0.5.0
 # Date         : 2026-12-10
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
@@ -10,6 +10,7 @@
 with bounded context memory (T7.4: compaction by summary + usage sidecar)."""
 
 import json
+import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -97,6 +98,22 @@ TOOL_SPECS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "forget_document",
+            "description": (
+                "Forget a document by doc_id: purge it from the database and exclude its source "
+                "file from future indexing (the physical file is never touched). Only on explicit "
+                "user request, with the doc_id the user mentioned in this conversation."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {"doc_id": {"type": "integer"}},
+                "required": ["doc_id"],
+            },
+        },
+    },
 ]
 
 _TOOLS = {
@@ -105,6 +122,31 @@ _TOOLS = {
     "read_document": query_tools.read_document,
     "aggregate": query_tools.aggregate,
 }
+
+
+def _doc_id_mentioned_by_user(doc_id: int, messages: list) -> bool:
+    """Guard for the forget_document tool (T7.6): the doc_id must appear as a standalone
+    integer in at least one user message of the current history."""
+    pattern = re.compile(rf"\b{int(doc_id)}\b")
+    return any(
+        m.get("role") == "user" and pattern.search(str(m.get("content") or ""))
+        for m in messages
+    )
+
+
+def _call_forget_document(conn, args: dict, messages: list, config_dir) -> dict:
+    """Dispatch of the side-effect tool forget_document (T7.6), with its user-mention guard."""
+    if config_dir is None:
+        raise ValueError("forget_document requires the configuration directory (config_dir)")
+    doc_id = args.get("doc_id")
+    if not isinstance(doc_id, int) or not _doc_id_mentioned_by_user(doc_id, messages):
+        return {
+            "error": "forget_document requires the doc_id to have been mentioned by the user in this conversation"
+        }
+    question = next(
+        (str(m.get("content") or "") for m in reversed(messages) if m.get("role") == "user"), ""
+    )
+    return query_tools.forget_document(conn, doc_id, Path(config_dir), question=question)
 
 
 def _content_to_text(content) -> str:
@@ -275,6 +317,7 @@ def ask(
     client=None,
     agents: AgentsConfig | None = None,
     usage_path: Path = DEFAULT_USAGE_PATH,
+    config_dir: Path | None = None,
 ) -> str:
     """Answer a question about the collection by orchestrating the read-only tools.
 
@@ -324,11 +367,14 @@ def ask(
             return answer
         for tc in tool_calls:
             name = tc.function.name
-            if name not in _TOOLS:
+            if name not in _TOOLS and name != "forget_document":
                 raise ValueError(f"unknown tool: {name}")
             args = json.loads(tc.function.arguments or "{}")
             try:
-                result = _TOOLS[name](conn, **args)
+                if name == "forget_document":
+                    result = _call_forget_document(conn, args, messages, config_dir)
+                else:
+                    result = _TOOLS[name](conn, **args)
             except (ValueError, TypeError) as exc:
                 result = {"error": str(exc)}
             messages.append(
