@@ -904,3 +904,29 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Implémentation T7.6 (sur feu vert) ou T7.4 ; revue kanban ; push/PR sur instruction explicite.
+
+---
+
+## 2026-12-17 — Séance 50 : T7.4, T7.6 et T9.1 implémentées + PR #1 dev→main mergée
+
+### Actions réalisées
+- **T7.4 (mémoire de contexte agent query)** : conception actée point par point (S1–S5, fiche `docs/tasks/T7.4_memoire_contexte.md`) — double seuil en OU (25 blocs OU 64 000 tokens via sidecar `data/query_usage.json`), compaction au début de chaque `ask()` en résumé cumulé unique (message `assistant` marqué en position 1), 5 derniers blocs verbatim, prompt de résumé thématique versionné (`prompts/query.py`), commande `reset-query` dédiée, tout paramétrable dans `agents.yaml`. Implémentée + TU-77 à TU-88 + TI-13 (166 tests). Commit `fcead61`, push `dev`.
+- **T7.6 (oubli d'un document)** : points 1–6 actés (fiche `docs/tasks/T7.6_oubli_document.md`) — cœur `forget_document()` dans `interrogation/tools.py`, CLI `forget --doc-id` (ValueError → exit 1 propre), 5ᵉ outil agent avec garde `\bN\b` dans un message `user`, audit `data/forget.log`, contrat `conception.md` §7 mis à jour (5 outils) + addendum §8. Implémentée + TU-89 à TU-95 + TI-14 (173 tests). Commit `fb05d00`, push `dev`.
+- **T9.1 (UI Streamlit locale)** : conception 8 points actés (fiche `docs/tasks/T9.1_ui_streamlit.md`) — `app.py` (sidebar config/base, 3 onglets Base & config / Opérations / Interrogation), édition config validée + écriture atomique, pipeline/analyse/review en thread + progression, chat natif avec historique persisté, SQL prédéfinies configurables (`config/predefined_queries.json`, défaut non éditable, fallback disque, SELECT-only, `mode=ro`), commande CLI `ui` encapsulant `streamlit run app.py --server.address 127.0.0.1` (valeur unique). Implémentée + TU-96 à TU-101 (179 tests). Commit `fb941d9`, push `dev`.
+- **Fix CI** : la PR #1 a échoué en CI (`test_pipeline_persists_analysis_and_reports_quality`, `assert 'b' == 'a'`) — cause racine : `iter_allowed_files` parcourait le répertoire dans l'ordre du système de fichiers (non déterministe), donc l'ordre d'ingestion/doc_id dépendait de la plateforme. Fix : parcours trié (`perimeter.py` v0.4.0) + TU-102. 180 tests, commit `01b97e7`, push `dev`. CI de la PR #1 repassée au vert.
+- **PR #1 « PR ::: Project CLI » (dev → main)** : créée par l'utilisateur, CI verte après le fix, **mergée par l'utilisateur** (122 fichiers).
+
+### Décisions clés
+- T7.4 : résumé cumulé unique (pas de tranches empilées — croissance du contexte), déclenchement par taille d'historique totale (hérité + session), dérive sémantique du re-résumage acceptée, résumé thématique sans identifiants.
+- T7.6 : cœur dans `tools.py` comme les autres outils ; séparation CLI admin (`forget`) / utilisateur (`query`) ; registre des oublis = `exclusions:` de `perimeter_access.yaml` + audit `forget.log` (rien en base, choix D2).
+- T9.1 : 3 onglets, `personaldocagent ui` seule façon de lancer l'UI (127.0.0.1 uniquement), requêtes SQL en fichier de config (défaut non éditable en UI, fallback disque), écriture atomique des configs.
+- Langue de réponse query déjà paramétrée (`agents.yaml` `query_answer_language`) — confirmé, aucune action.
+
+### Validation
+- `uv lock --check` OK, `uv sync --locked` OK, `compileall` OK, `pyflakes src` clean, **180 tests passent**. CI PR #1 : success.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Retours de test de l'UI (T9.1, `personaldocagent ui`) ; validation utilisateur des tâches en « En revue » (T7.4, T7.6, T9.1 → « Terminé »).
