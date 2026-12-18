@@ -132,6 +132,7 @@ Interface simple en local (Streamlit) pour administrer et utiliser l'application
 |---|---|---|
 | T9.1 | UI Streamlit : init base, édition config, lancement analyse, chat d'interrogation, SQL prédéfinies | T4.3, T7.3, T8.4 |
 | T9.2 | Retours de test de l'UI Streamlit (améliorations d'UI + correctifs d'exécution) | T9.1 |
+| T9.3 | Volet « Category Tree » : hiérarchie des catégories en expanders imbriqués (compteurs de documents, liste des documents aux feuilles) | T9.2 |
 
 
 ---
@@ -139,6 +140,7 @@ Interface simple en local (Streamlit) pour administrer et utiliser l'application
 # Tableau du kanban
 
 ## À faire
+T9.3
 
 
 ## En cours
@@ -432,3 +434,9 @@ T8.4
 - **Livrables** : `app.py`, `config/predefined_queries*.json`, tests (`tests/unit/test_app.py`, `tests/plan_tests.md`), fiche `docs/tasks/T9.2_retours_test_ui.md`, README si besoin.
 - **Critères d'acceptation** : chaque point des retours traité ou arbitré point par point avec l'utilisateur ; `pytest` vert, `pyflakes src` clean, aucun warning Streamlit au lancement.
 - **Dépendances** : T9.1.
+
+## T9.3 — Volet « Category Tree » : hiérarchie des catégories en arbre visuel
+- **Objectif** : ajouter un volet dédié à l'affichage de la **hiérarchie des catégories** (non tabulaire) : expanders imbriqués construits depuis `category.parent_id`, chaque nœud portant le **nombre de documents** au classement courant ; aux **feuilles** (catégorie sans sous-catégorie active), liste des documents rattachés (classement courant, `valid_to IS NULL`).
+- **Livrables** : `app.py` (nouvel onglet « Category Tree »), helpers purs testables `category_tree(base)` (arbre + compteurs) et `documents_in_category(base, category_id)`, tests TU, fiche `docs/tasks/T9.3_volet_category_tree.md`.
+- **Critères d'acceptation** : l'arbre reflète la table `category` (actives), les compteurs sont corrects, les feuilles listent leurs documents ; `pytest` vert, `pyflakes src` clean.
+- **Dépendances** : T9.2.

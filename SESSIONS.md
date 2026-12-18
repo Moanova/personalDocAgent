@@ -966,5 +966,13 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 - **Kanban T9.2 → « En revue »** (tous les points A/B/C traités, 191 tests verts) ; validation utilisateur en attente. Commit local (push sur instruction).
 - **Question ouverte (séance 51)** : volet dédié à la hiérarchie des catégories en vue arborescente — options identifiées : `st.expander` imbriqués (natif, repliable), `st.graphviz_chart` (DOT, graphe visuel), HTML/JS custom via `components.html`. Pas de `st.tree`/`st.mermaid` en 1.68.
 
+### Clôture de séance (2026-12-18, séance 51)
+- **T9.2 « En revue »** : tous les retours v2 traités (A.1→A.2.4, B, C.1→C.3) — 191 tests verts, `pyflakes` clean, aucun warning au lancement. 10 commits pushés sur `dev` (`f633150`…`27bb0a8`).
+- **T9.3 créée** (« Category Tree », À faire, dépendance T9.2) : expanders imbriqués + compteurs de documents + liste des documents aux feuilles ; fiche `docs/tasks/T9.3_volet_category_tree.md`.
+- Kanban et fiches à jour ; ce commit est pushé sur `dev`.
+
+### Prochaine séance
+- Validation utilisateur de T9.2 (derniers tests UI) → « Terminé » ; revue des tâches en « En revue » (T7.4, T7.6, T9.1) ; implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite.
+
 ### Prochaine séance
 - Retest utilisateur du fix C.2.1/C.2.2 (pipeline/review dans l'UI), puis suite des points T9.2 v2 un par un (A. UI, B. requêtes, C.1/C.2.3 restants) ; validation des tâches en « En revue » (T7.4, T7.6, T9.1) ; PR dev → main sur instruction explicite.
