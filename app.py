@@ -143,16 +143,17 @@ def _wait_thread(st, state_key: str, label: str):
     """Poll a background job on every script rerun (main thread only, NOT inside the button
     branch: st.rerun() restarts the script from the top, where the button is no longer pressed).
 
-    Returns (None, None) when no job was started; while the job runs, animates the progress bar
-    and reruns; once done, returns (result, error)."""
+    Returns (None, None) when no job was started; while the job runs, shows an indeterminate
+    spinner with the elapsed time (no computed percentage) and reruns; once done, returns
+    (result, error)."""
     state = JOB_STATE.get(state_key)
     if state is None:
         return None, None
     if state["status"] == "running":
-        tick = int((time.time() - state["start"]) * 10) % 100
-        st.progress(tick, text=label)
-        time.sleep(0.2)
-        st.rerun()
+        elapsed = int(time.time() - state["start"])
+        with st.spinner(f"{label} ({elapsed} s)"):
+            time.sleep(0.2)
+            st.rerun()
     return state["result"], state["error"]
 
 

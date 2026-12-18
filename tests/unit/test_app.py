@@ -160,3 +160,54 @@ def test_job_state_lives_in_imported_module():
     import personaldocagent.ui_state as ui_state
 
     assert app.JOB_STATE is ui_state.JOB_STATE
+
+
+def test_wait_thread_uses_indeterminate_spinner():
+    """TU-108 (T9.2, C.3): while running, _wait_thread shows a spinner with elapsed seconds
+    (no percentage) and reruns; once done it returns (result, error); idle -> (None, None)."""
+    import contextlib
+    import threading
+    import time
+
+    from app import JOB_STATE, _wait_thread, run_in_thread
+
+    class FakeSt:
+        def __init__(self):
+            self.spinner_texts = []
+
+        def spinner(self, text):
+            self.spinner_texts.append(text)
+            return contextlib.nullcontext()
+
+        def rerun(self):
+            raise RuntimeError("rerun")
+
+    started = threading.Event()
+    release = threading.Event()
+
+    def job():
+        started.set()
+        release.wait(5)
+        return {"ok": True}
+
+    fake = FakeSt()
+    assert _wait_thread(fake, "tu108_idle", "x") == (None, None)
+    run_in_thread("tu108", job)
+    assert started.wait(5)
+    try:
+        _wait_thread(fake, "tu108", "Pipeline en cours...")
+        raise AssertionError("should have rerun while running")
+    except RuntimeError:
+        pass
+    try:
+        assert fake.spinner_texts and "Pipeline en cours..." in fake.spinner_texts[0]
+        assert "%" not in fake.spinner_texts[0]
+        assert " s)" in fake.spinner_texts[0]
+        release.set()
+        deadline = time.time() + 5
+        while time.time() < deadline and JOB_STATE["tu108"]["status"] == "running":
+            time.sleep(0.05)
+        assert _wait_thread(fake, "tu108", "Pipeline en cours...") == ({"ok": True}, None)
+    finally:
+        release.set()
+        JOB_STATE.pop("tu108", None)

@@ -187,3 +187,7 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
 | TU-107 | T9.2 (C.3) | `app.JOB_STATE` est le même objet que `personaldocagent.ui_state.JOB_STATE` (module importé : persiste entre les reruns Streamlit) | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-108 | T9.2 (C.3) | `_wait_thread` : spinner indéterminé + temps écoulé (pas de %) pendant le job, puis `(result, error)` ; idle → `(None, None)` | `tests/unit/test_app.py` |
