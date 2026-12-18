@@ -139,10 +139,10 @@ Interface simple en local (Streamlit) pour administrer et utiliser l'application
 # Tableau du kanban
 
 ## À faire
-T9.2
 
 
 ## En cours
+T9.2
 
 
 ## En revue

@@ -119,32 +119,38 @@ def connect_ro(base: Path) -> sqlite3.Connection:
     return sqlite3.connect(f"file:{base}?mode=ro", uri=True)
 
 
+_JOB_STATE: dict[str, dict] = {}
+
+
 def run_in_thread(state_key: str, fn) -> None:
-    """Run fn() in a background thread; result/error land in st.session_state[state_key]."""
-    st.session_state[state_key] = {"status": "running", "result": None, "error": None}
+    """Run fn() in a background thread; result/error land in _JOB_STATE[state_key].
+
+    Plain dict, not st.session_state: the worker thread must never touch Streamlit APIs
+    (st is imported inside main(), and session state is main-thread only)."""
+    _JOB_STATE[state_key] = {"status": "running", "result": None, "error": None}
 
     def target():
         try:
-            st.session_state[state_key]["result"] = fn()
+            _JOB_STATE[state_key]["result"] = fn()
         except Exception as exc:  # noqa: BLE001 - surfaced via st.error in the UI
-            st.session_state[state_key]["error"] = str(exc)
+            _JOB_STATE[state_key]["error"] = str(exc)
         finally:
-            st.session_state[state_key]["status"] = "done"
+            _JOB_STATE[state_key]["status"] = "done"
 
     threading.Thread(target=target, daemon=True).start()
 
 
-def _wait_thread(state_key: str, label: str):
-    """Poll a background thread with an animated progress bar; returns (result, error)."""
+def _wait_thread(st, state_key: str, label: str):
+    """Poll a background thread with an animated progress bar (main thread only); returns (result, error)."""
     bar = st.progress(0, text=label)
     tick = 0
-    while st.session_state[state_key]["status"] == "running":
+    while _JOB_STATE[state_key]["status"] == "running":
         tick = (tick + 7) % 100
         bar.progress(tick, text=label)
         time.sleep(0.2)
         st.rerun()
     bar.progress(100, text=label)
-    state = st.session_state[state_key]
+    state = _JOB_STATE[state_key]
     return state["result"], state["error"]
 
 
@@ -245,7 +251,7 @@ def main() -> None:
                 return out
 
             run_in_thread(key, job)
-            result, error = _wait_thread(key, "Pipeline en cours...")
+            result, error = _wait_thread(st, key, "Pipeline en cours...")
             if error:
                 st.error(error)
             else:
@@ -262,7 +268,7 @@ def main() -> None:
         if st.button("Lancer review"):
             key = "review"
             run_in_thread(key, lambda: review_base(config_dir, base))
-            result, error = _wait_thread(key, "Review en cours...")
+            result, error = _wait_thread(st, key, "Review en cours...")
             if error:
                 st.error(error)
             else:

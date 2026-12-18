@@ -122,3 +122,30 @@ def test_connect_ro_is_read_only(tmp_path):
 def test_app_imports_without_launching_server():
     """TU-101: importing app.py does not start Streamlit (UI code under __main__)."""
     assert callable(app.main)
+
+
+def test_run_in_thread_reports_result_and_error():
+    """TU-103 (T9.2, fix C.2.1/C.2.2): run_in_thread never references st (NameError fix) and
+    stores result/error/status in app._JOB_STATE from the worker thread."""
+    import time
+
+    from app import _JOB_STATE, run_in_thread
+
+    def boom():
+        raise ValueError("boom")
+
+    run_in_thread("tu103_ok", lambda: 42)
+    run_in_thread("tu103_ko", boom)
+    deadline = time.time() + 5
+    while time.time() < deadline and any(
+        _JOB_STATE[k]["status"] == "running" for k in ("tu103_ok", "tu103_ko")
+    ):
+        time.sleep(0.05)
+    try:
+        assert _JOB_STATE["tu103_ok"] == {"status": "done", "result": 42, "error": None}
+        assert _JOB_STATE["tu103_ko"]["status"] == "done"
+        assert _JOB_STATE["tu103_ko"]["result"] is None
+        assert _JOB_STATE["tu103_ko"]["error"] == "boom"
+    finally:
+        _JOB_STATE.pop("tu103_ok", None)
+        _JOB_STATE.pop("tu103_ko", None)

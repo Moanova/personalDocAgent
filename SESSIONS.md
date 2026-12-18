@@ -938,7 +938,7 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 ### Actions réalisées
 - **Tâche T9.2 créée dans le kanban** (`docs/projet/kanban.md`, EPIC E9) : « Retours de test de l'UI Streamlit (améliorations d'UI + correctifs d'exécution) », colonne « À faire », dépendance T9.1 ; description ajoutée dans « Description des tâches ».
 - **Retours de test enregistrés en détail** dans la fiche `docs/tasks/T9.2_retours_test_ui.md` : A. UI (sidebar, volet Administration ex « Base & config », volet Operations, volet Conversation ex « Interrogation », nouveau volet « Querying »), B. traduction en anglais des requêtes prédéfinies (2 fichiers JSON), C. exécution (warning `use_container_width`, `NameError: st` dans `run_in_thread` pour pipeline et review, erreur `reclassify` sur catégorie inconnue) + questions ouvertes listées.
-- Aucun code modifié.
+- **Correctif C.2.1/C.2.2 implémenté** (feu vert utilisateur) : cause racine = `import streamlit as st` local à `main()` (`app.py:161`), `st` invisible de `run_in_thread` → `NameError` avant le démarrage du thread. Fix dans `app.py` : état des jobs dans un dict module `_JOB_STATE` (le thread n'accède plus à `st.session_state`), `_wait_thread(st, key, label)` reçoit `st` en paramètre (thread principal), TU-103 (`tests/unit/test_app.py` + `tests/plan_tests.md`). Kanban T9.2 → « En cours ». Vérifications : `py_compile` OK, `pyflakes src app.py` clean, **181 tests passent**. Commit + push `dev` (instruction explicite).
 
 ### Décisions clés
 - Question utilisateur « arrêt propre d'une exécution Streamlit » : réponse actée — **Ctrl+C dans le terminal est le fonctionnement standard** pour arrêter `streamlit run` ; il n'existe pas de bouton/commande d'arrêt du serveur dans l'UI (`st.stop()` ne fait qu'interrompre la réexécution courante du script, pas le serveur).
@@ -948,4 +948,4 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 - Aucun (`BLOCKERS.md` non créé).
 
 ### Prochaine séance
-- Prise des points T9.2 un par un avec l'utilisateur (conception point par point, cf. fiche T9.2) ; validation des tâches en « En revue » (T7.4, T7.6, T9.1) ; push/PR sur instruction explicite.
+- Retest utilisateur du fix C.2.1/C.2.2 (pipeline/review dans l'UI), puis suite des points T9.2 un par un (A. UI, B. requêtes, C.1/C.2.3 restants) ; validation des tâches en « En revue » (T7.4, T7.6, T9.1) ; PR dev → main sur instruction explicite.
