@@ -24,6 +24,7 @@ from .config import AnalysisPolicy, Config, load_config
 from .contracts import AcquisitionResult, AnalysisRecord, WriteResult
 from .db.connection import connect, init_db
 from .issuers import match_issuer, resolve_issuer
+from .journal import log_command
 from .perimeter import DEFAULT_REJECTION_LOG, iter_allowed_files, log_rejection
 from .routing import run_step0_checks
 
@@ -247,9 +248,11 @@ def analyze_base(
     and set document.issuer_id when known. With persist=True, also write the full record
     (step 4) via write_record in the same pass.
     """
+    log_command(f"analyze start | config={Path(config_dir)} | base={Path(base)}")
     config = load_config(Path(config_dir))
     init_db(base)
     conn = connect(base)
+    skipped = 0
     try:
         if conn.execute("SELECT COUNT(*) FROM category").fetchone()[0] == 0:
             load_tree(conn, Path(config_dir) / "classification.yaml")
@@ -291,14 +294,20 @@ def analyze_base(
                     write_record(conn, row["doc_id"], record)
                 records.append(record)
             except ValueError as exc:
+                skipped += 1
                 print(f"Step 2 analysis: doc_id={row['doc_id']} skipped ({exc})", file=sys.stderr)
+    except Exception as exc:
+        log_command(f"analyze failed | base={Path(base)} | {exc}")
+        raise
     finally:
         conn.close()
+    log_command(f"analyze done | base={Path(base)} | analyzed={len(records)} skipped={skipped}")
     return records
 
 
 def run(config_dir: Path, base: Path) -> list[WriteResult]:
     """Run steps 0-1 (acquisition + formal persistence) over every allowed root of the configuration."""
+    log_command(f"pipeline start | config={Path(config_dir)} | base={Path(base)}")
     config = load_config(Path(config_dir))
     init_db(base)
     conn = connect(base)
@@ -307,8 +316,16 @@ def run(config_dir: Path, base: Path) -> list[WriteResult]:
         for root in config.perimeter.allowed_roots:
             for acquired in acquire(config, Path(root), conn):
                 results.append(persist(conn, acquired, config.document_fields.dc_rights_default))
+    except Exception as exc:
+        log_command(f"pipeline failed | base={Path(base)} | {exc}")
+        raise
     finally:
         conn.close()
+    written = sum(1 for r in results if r.written)
+    duplicates = sum(1 for r in results if not r.written and r.reason == "duplicate")
+    log_command(
+        f"pipeline done | base={Path(base)} | acquired={len(results)} written={written} duplicates={duplicates}"
+    )
     return results
 
 
@@ -318,15 +335,16 @@ def review_base(config_dir: Path, base: Path, client=None) -> dict:
     For each flagged document: step 2 analyze, issuer resolution if issuer_id is NULL (E3A-E3C),
     then step 4 write_record. Returns counters {reviewed, failed, still_pending}.
     """
+    log_command(f"review start | config={Path(config_dir)} | base={Path(base)}")
     config = load_config(Path(config_dir))
     init_db(base)
     conn = connect(base)
+    reviewed = 0
+    failed = 0
     try:
         if conn.execute("SELECT COUNT(*) FROM category").fetchone()[0] == 0:
             load_tree(conn, Path(config_dir) / "classification.yaml")
         categories = export_flat(conn)
-        reviewed = 0
-        failed = 0
         for doc_id in pending_review(conn, config.policy):
             row = conn.execute(
                 """
@@ -369,6 +387,11 @@ def review_base(config_dir: Path, base: Path, client=None) -> dict:
                 failed += 1
                 print(f"Review: doc_id={doc_id} skipped ({exc})", file=sys.stderr)
         still_pending = len(pending_review(conn, config.policy))
-        return {"reviewed": reviewed, "failed": failed, "still_pending": still_pending}
+        report = {"reviewed": reviewed, "failed": failed, "still_pending": still_pending}
+    except Exception as exc:
+        log_command(f"review failed | base={Path(base)} | {exc}")
+        raise
     finally:
         conn.close()
+    log_command(f"review done | base={Path(base)} | {report}")
+    return report

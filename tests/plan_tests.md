@@ -177,3 +177,9 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
 | TU-103 | T9.2 (fix C.2.1/C.2.2) | `run_in_thread` : aucun accès à `st` (fix `NameError`) ; résultat/erreur/status écrits dans `app._JOB_STATE` depuis le thread (succès + exception) | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-104 | T9.2 (C.3) | `log_command` : ligne horodatée ajoutée par appel ; ne lève jamais sur chemin inécrivable | `tests/unit/test_journal.py` |
+| TU-105 | T9.2 (C.3) | `pipeline.run` journalise `pipeline start` + `pipeline done` (acquired/written/duplicates) dans `data/commands.log` | `tests/unit/test_journal.py` |
+| TU-106 | T9.2 (C.3) | `analyze_base` / `review_base` journalisent start + done sur base vide (aucun appel API) | `tests/unit/test_journal.py` |

@@ -142,7 +142,10 @@ def test_run_in_thread_reports_result_and_error():
     ):
         time.sleep(0.05)
     try:
-        assert _JOB_STATE["tu103_ok"] == {"status": "done", "result": 42, "error": None}
+        assert _JOB_STATE["tu103_ok"]["status"] == "done"
+        assert _JOB_STATE["tu103_ok"]["result"] == 42
+        assert _JOB_STATE["tu103_ok"]["error"] is None
+        assert "start" in _JOB_STATE["tu103_ok"]
         assert _JOB_STATE["tu103_ko"]["status"] == "done"
         assert _JOB_STATE["tu103_ko"]["result"] is None
         assert _JOB_STATE["tu103_ko"]["error"] == "boom"

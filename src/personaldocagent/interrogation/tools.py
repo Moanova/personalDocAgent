@@ -19,6 +19,7 @@ import yaml
 
 from ..config import PerimeterConfig, log_config_usage
 from ..contracts import SearchFilters
+from ..journal import log_command
 
 MAX_TEXT_CHARS = 4000
 FTS_LIMIT = 20
@@ -196,7 +197,9 @@ def forget_document(conn: sqlite3.Connection, doc_id: int, config_dir: Path, que
         "SELECT doc_id, dc_title, source_file FROM document WHERE doc_id = ?", (doc_id,)
     ).fetchone()
     if row is None:
+        log_command(f"forget failed | doc_id={doc_id} | unknown doc_id")
         raise ValueError(f"unknown doc_id: {doc_id}")
+    log_command(f"forget start | doc_id={doc_id}")
     source_file = row["source_file"]
     excluded = _add_exclusion(config_dir, source_file)
     if excluded:
@@ -204,6 +207,7 @@ def forget_document(conn: sqlite3.Connection, doc_id: int, config_dir: Path, que
     conn.execute("DELETE FROM document WHERE doc_id = ?", (doc_id,))
     conn.commit()
     _log_forget(doc_id, row["dc_title"], source_file, question)
+    log_command(f"forget done | doc_id={doc_id} | excluded={excluded}")
     return {
         "doc_id": doc_id,
         "title": row["dc_title"],

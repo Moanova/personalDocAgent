@@ -15,6 +15,8 @@ from pathlib import Path
 
 import yaml
 
+from .journal import log_command
+
 
 def load_tree(conn: sqlite3.Connection, seed: Path) -> int:
     """Load the YAML seed into the category table (idempotent). Return the number of active categories."""
@@ -161,4 +163,5 @@ def reclassify(
         )
         deactivated = True
     conn.commit()
+    log_command(f"reclassify done | from={from_id} to={to_id} moved={moved} deactivated={deactivated}")
     return {"from": from_id, "to": to_id, "moved": moved, "deactivated": deactivated}

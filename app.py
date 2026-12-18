@@ -127,7 +127,7 @@ def run_in_thread(state_key: str, fn) -> None:
 
     Plain dict, not st.session_state: the worker thread must never touch Streamlit APIs
     (st is imported inside main(), and session state is main-thread only)."""
-    _JOB_STATE[state_key] = {"status": "running", "result": None, "error": None}
+    _JOB_STATE[state_key] = {"status": "running", "result": None, "error": None, "start": time.time()}
 
     def target():
         try:
@@ -141,16 +141,19 @@ def run_in_thread(state_key: str, fn) -> None:
 
 
 def _wait_thread(st, state_key: str, label: str):
-    """Poll a background thread with an animated progress bar (main thread only); returns (result, error)."""
-    bar = st.progress(0, text=label)
-    tick = 0
-    while _JOB_STATE[state_key]["status"] == "running":
-        tick = (tick + 7) % 100
-        bar.progress(tick, text=label)
+    """Poll a background job on every script rerun (main thread only, NOT inside the button
+    branch: st.rerun() restarts the script from the top, where the button is no longer pressed).
+
+    Returns (None, None) when no job was started; while the job runs, animates the progress bar
+    and reruns; once done, returns (result, error)."""
+    state = _JOB_STATE.get(state_key)
+    if state is None:
+        return None, None
+    if state["status"] == "running":
+        tick = int((time.time() - state["start"]) * 10) % 100
+        st.progress(tick, text=label)
         time.sleep(0.2)
         st.rerun()
-    bar.progress(100, text=label)
-    state = _JOB_STATE[state_key]
     return state["result"], state["error"]
 
 
@@ -230,8 +233,8 @@ def main() -> None:
     with tab_ops:
         st.subheader("Pipeline")
         do_analyze = st.checkbox("Inclure l'analyse (--analyze)")
-        if st.button("Lancer pipeline"):
-            key = "pipeline"
+        key = "pipeline"
+        if st.button("Lancer pipeline") and _JOB_STATE.get(key, {}).get("status") != "running":
 
             def job():
                 results = run(config_dir, base)
@@ -251,28 +254,28 @@ def main() -> None:
                 return out
 
             run_in_thread(key, job)
-            result, error = _wait_thread(st, key, "Pipeline en cours...")
-            if error:
-                st.error(error)
-            else:
-                cols = st.columns(4)
-                cols[0].metric("Acquis", result["acquis"])
-                cols[1].metric("Écrits", result["written"])
-                cols[2].metric("Doublons", result["duplicates"])
-                if do_analyze:
-                    cols[3].metric("Analysés", result.get("analyzed", 0))
-                    q = result.get("quality", {})
-                    st.write(f"Issuers en attente : {q.get('pending_issuers', 0)} — confiance < seuil : {q.get('low_confidence', 0)}")
+        result, error = _wait_thread(st, key, "Pipeline en cours...")
+        if error is not None:
+            st.error(error)
+        elif result is not None:
+            cols = st.columns(4)
+            cols[0].metric("Acquis", result["acquis"])
+            cols[1].metric("Écrits", result["written"])
+            cols[2].metric("Doublons", result["duplicates"])
+            if do_analyze:
+                cols[3].metric("Analysés", result.get("analyzed", 0))
+                q = result.get("quality", {})
+                st.write(f"Issuers en attente : {q.get('pending_issuers', 0)} — confiance < seuil : {q.get('low_confidence', 0)}")
 
         st.subheader("Review (reprise ciblée)")
-        if st.button("Lancer review"):
-            key = "review"
+        key = "review"
+        if st.button("Lancer review") and _JOB_STATE.get(key, {}).get("status") != "running":
             run_in_thread(key, lambda: review_base(config_dir, base))
-            result, error = _wait_thread(st, key, "Review en cours...")
-            if error:
-                st.error(error)
-            else:
-                st.write(f"Retraités : {result['reviewed']} — encore en attente : {result['still_pending']} — échoués : {result['failed']}")
+        result, error = _wait_thread(st, key, "Review en cours...")
+        if error is not None:
+            st.error(error)
+        elif result is not None:
+            st.write(f"Retraités : {result['reviewed']} — encore en attente : {result['still_pending']} — échoués : {result['failed']}")
 
         st.subheader("Reclassify")
         from_label = st.text_input("Depuis (label)")
