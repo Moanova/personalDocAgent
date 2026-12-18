@@ -197,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             report = forget_document(conn, args.doc_id, args.config)
         except ValueError as exc:
-            print(f"Erreur: {exc}")
+            print(f"Error: {exc}")
             return 1
         finally:
             conn.close()
@@ -233,7 +233,7 @@ def main(argv: list[str] | None = None) -> int:
                     try:
                         print(ask(question, history=history, conn=conn, agents=agents, config_dir=args.config))
                     except Exception as exc:
-                        print(f"Erreur: {exc}")
+                        print(f"Error: {exc}")
         finally:
             save_history(DEFAULT_HISTORY_PATH, history)
             conn.close()

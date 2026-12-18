@@ -1,32 +1,32 @@
 [
   {
-    "name": "Tous les documents",
-    "sql": "SELECT d.doc_id AS doc_id, d.dc_title AS titre, d.dc_date AS date, d.dc_type AS type, d.status AS statut, i.label AS emetteur FROM document d LEFT JOIN issuer i ON i.issuer_id = d.issuer_id ORDER BY d.doc_id",
-    "columns": ["doc_id", "titre", "date", "type", "statut", "emetteur"]
+    "name": "All documents",
+    "sql": "SELECT d.doc_id AS doc_id, d.dc_title AS title, d.dc_date AS date, d.dc_type AS type, d.status AS status, i.label AS issuer FROM document d LEFT JOIN issuer i ON i.issuer_id = d.issuer_id ORDER BY d.doc_id",
+    "columns": ["doc_id", "title", "date", "type", "status", "issuer"]
   },
   {
-    "name": "Documents par categorie (classement courant)",
-    "sql": "SELECT c.label AS categorie, COUNT(dc.doc_id) AS nb_documents FROM category c LEFT JOIN document_category dc ON dc.category_id = c.category_id AND dc.valid_to IS NULL GROUP BY c.category_id ORDER BY nb_documents DESC, c.label",
-    "columns": ["categorie", "nb_documents"]
+    "name": "Documents by category (current classification)",
+    "sql": "SELECT c.label AS category, COUNT(dc.doc_id) AS document_count FROM category c LEFT JOIN document_category dc ON dc.category_id = c.category_id AND dc.valid_to IS NULL GROUP BY c.category_id ORDER BY document_count DESC, c.label",
+    "columns": ["category", "document_count"]
   },
   {
-    "name": "Emetteurs",
-    "sql": "SELECT i.label AS emetteur, COUNT(d.doc_id) AS nb_documents FROM issuer i LEFT JOIN document d ON d.issuer_id = i.issuer_id GROUP BY i.issuer_id ORDER BY nb_documents DESC, i.label",
-    "columns": ["emetteur", "nb_documents"]
+    "name": "Issuers",
+    "sql": "SELECT i.label AS issuer, COUNT(d.doc_id) AS document_count FROM issuer i LEFT JOIN document d ON d.issuer_id = i.issuer_id GROUP BY i.issuer_id ORDER BY document_count DESC, i.label",
+    "columns": ["issuer", "document_count"]
   },
   {
-    "name": "Documents sans emetteur",
-    "sql": "SELECT doc_id, dc_title AS titre, dc_date AS date, dc_type AS type, status AS statut FROM document WHERE issuer_id IS NULL ORDER BY doc_id",
-    "columns": ["doc_id", "titre", "date", "type", "statut"]
+    "name": "Documents without issuer",
+    "sql": "SELECT doc_id, dc_title AS title, dc_date AS date, dc_type AS type, status AS status FROM document WHERE issuer_id IS NULL ORDER BY doc_id",
+    "columns": ["doc_id", "title", "date", "type", "status"]
   },
   {
-    "name": "Documents a faible confiance (< 0.9 ou non analyse)",
-    "sql": "SELECT doc_id, dc_title AS titre, confidence AS confiance FROM document WHERE confidence IS NULL OR confidence < 0.9 ORDER BY confiance, doc_id",
-    "columns": ["doc_id", "titre", "confiance"]
+    "name": "Low-confidence documents (< 0.9 or not analyzed)",
+    "sql": "SELECT doc_id, dc_title AS title, confidence AS confidence FROM document WHERE confidence IS NULL OR confidence < 0.9 ORDER BY confidence, doc_id",
+    "columns": ["doc_id", "title", "confidence"]
   },
   {
-    "name": "Categories (arbre)",
-    "sql": "SELECT category_id AS id, label AS categorie, parent_id AS parent, depth AS profondeur, active AS active FROM category ORDER BY depth, label",
-    "columns": ["id", "categorie", "parent", "profondeur", "active"]
+    "name": "Categories (tree)",
+    "sql": "SELECT category_id AS id, label AS category, parent_id AS parent, depth AS depth, active AS active FROM category ORDER BY depth, label",
+    "columns": ["id", "category", "parent", "depth", "active"]
   }
 ]
