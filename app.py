@@ -366,7 +366,7 @@ def main() -> None:
             import pandas as pd
 
             df = pd.DataFrame(rows, columns=selected["columns"] if len(selected["columns"]) == len(col_names) else col_names)
-            st.dataframe(df, use_container_width=True)
+            st.dataframe(df, width="stretch")
 
 
 if __name__ == "__main__":
