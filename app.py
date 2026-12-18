@@ -180,8 +180,8 @@ def main() -> None:
     from personaldocagent.interrogation.tools import forget_document
     from personaldocagent.pipeline import analyze_base, quality_report, review_base, run
 
-    st.set_page_config(page_title="personalDocAgent", layout="wide")
-    st.title("personalDocAgent")
+    st.set_page_config(page_title="Personal Document Agent", layout="wide")
+    st.title("Personal Document Agent")
 
     with st.sidebar:
         st.header("Parameters")
@@ -211,10 +211,10 @@ def main() -> None:
 
     with tab_admin:
         st.subheader("Base")
-        if st.button("init-db"):
+        if st.button("init-db", width=250):
             init_db(base)
             st.success(f"Base initialisée : {base}")
-        if st.button("load-tree"):
+        if st.button("load-tree", width=250):
             conn = connect(base)
             try:
                 n = load_tree(conn, config_dir / "classification.yaml")
@@ -229,7 +229,7 @@ def main() -> None:
         if selected:
             content = (config_dir / selected).read_text(encoding="utf-8")
             edited = st.text_area(selected, value=content, height=400)
-            if st.button("Enregistrer"):
+            if st.button("Enregistrer", width=250):
                 try:
                     save_config_file(config_dir, selected, edited)
                 except (ValueError, OSError) as exc:
@@ -248,7 +248,7 @@ def main() -> None:
         st.subheader("Pipeline")
         do_analyze = st.checkbox("Inclure l'analyse (--analyze)")
         key = "pipeline"
-        if st.button("Lancer pipeline") and JOB_STATE.get(key, {}).get("status") != "running":
+        if st.button("Lancer pipeline", width=250) and JOB_STATE.get(key, {}).get("status") != "running":
 
             def job():
                 results = run(config_dir, base)
@@ -283,7 +283,7 @@ def main() -> None:
 
         st.subheader("Review (reprise ciblée)")
         key = "review"
-        if st.button("Lancer review") and JOB_STATE.get(key, {}).get("status") != "running":
+        if st.button("Lancer review", width=250) and JOB_STATE.get(key, {}).get("status") != "running":
             run_in_thread(key, lambda: review_base(config_dir, base))
         result, error = _wait_thread(st, key, "Review")
         if error is not None:
@@ -295,7 +295,7 @@ def main() -> None:
         from_label = st.text_input("Depuis (label)")
         to_label = st.text_input("Vers (label)")
         deactivate = st.checkbox("Désactiver la source")
-        if st.button("Reclasser"):
+        if st.button("Reclasser", width=250):
             from personaldocagent.classification import reclassify, resolve_category
 
             conn = connect(base)
@@ -312,7 +312,7 @@ def main() -> None:
 
         st.subheader("Forget / reset-query")
         doc_id = st.number_input("doc_id à oublier", min_value=1, step=1)
-        if st.button("Forget"):
+        if st.button("Forget", width=250):
             conn = connect(base)
             try:
                 report = forget_document(conn, int(doc_id), config_dir)
@@ -322,7 +322,7 @@ def main() -> None:
                 st.success(f"Document {report['doc_id']} oublié ; source exclue : {report['source_file']}")
             finally:
                 conn.close()
-        if st.button("reset-query"):
+        if st.button("reset-query", width=250):
             for p in (query_agent.DEFAULT_HISTORY_PATH, query_agent.DEFAULT_USAGE_PATH):
                 if p.is_file():
                     p.unlink()
