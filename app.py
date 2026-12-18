@@ -154,6 +154,22 @@ def tree_loaded(base: Path) -> bool:
         return False
 
 
+def active_category_labels(base: Path) -> list[str]:
+    """Active category labels of the base, sorted (options for the UI pickers)."""
+    base = Path(base)
+    if not base.is_file():
+        return []
+    try:
+        conn = sqlite3.connect(f"file:{base}?mode=ro", uri=True)
+        try:
+            rows = conn.execute("SELECT label FROM category WHERE active = 1 ORDER BY label").fetchall()
+            return [r[0] for r in rows]
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return []
+
+
 def has_query_history(history_path: Path) -> bool:
     """True when the persisted query history file exists and is non-empty."""
     history_path = Path(history_path)
@@ -439,10 +455,30 @@ def main() -> None:
         st.divider()
 
         st.subheader("Reclassify")
-        from_label = st.text_input("Depuis (label)")
-        to_label = st.text_input("Vers (label)")
-        deactivate = st.checkbox("Désactiver la source")
-        if st.button("Reclasser", width=250):
+        labels = active_category_labels(base)
+        from_label = (
+            st.selectbox("From", labels, placeholder="Select a category", help="Source category (type to filter)")
+            if labels
+            else None
+        )
+        to_label = (
+            st.selectbox("To", labels, placeholder="Select a category", help="Target category (type to filter)")
+            if labels
+            else None
+        )
+        deactivate = st.checkbox(
+            "Deactivate Original Category",
+            help="Mark the source category inactive after moving its documents",
+        )
+        if (
+            st.button(
+                "Launch Reclassification",
+                width=250,
+                help="Move all documents of the source category to the target category",
+            )
+            and from_label
+            and to_label
+        ):
             from personaldocagent.classification import reclassify, resolve_category
 
             conn = connect(base)
@@ -453,9 +489,11 @@ def main() -> None:
             except ValueError as exc:
                 st.error(str(exc))
             else:
-                st.success(f"{report['moved']} document(s) de '{from_l}' vers '{to_l}'")
+                st.success(f"{report['moved']} document(s) moved from '{from_l}' to '{to_l}'")
             finally:
                 conn.close()
+
+        st.divider()
 
         st.subheader("Forget / reset-query")
         doc_id = st.number_input("doc_id à oublier", min_value=1, step=1)

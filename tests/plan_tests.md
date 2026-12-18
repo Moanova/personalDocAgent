@@ -199,3 +199,7 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
 | TU-110 | T9.2 (A.2.1) | Helpers `base_initialized` / `tree_loaded` / `has_query_history` : détection de l'état (base initialisée, arbre chargé, historique non vide) | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-111 | T9.2 (A.2.2.3) | `active_category_labels` : libellés des catégories actives, triés ; inactives exclues ; base absente → liste vide | `tests/unit/test_app.py` |

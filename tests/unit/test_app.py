@@ -154,6 +154,26 @@ def test_run_in_thread_reports_result_and_error():
         JOB_STATE.pop("tu103_ko", None)
 
 
+def test_active_category_labels(tmp_path):
+    """TU-111 (T9.2, A.2.2.3): active category labels of the base, sorted; inactive excluded;
+    missing base -> empty list."""
+    from personaldocagent.db.connection import init_db
+
+    from app import active_category_labels
+
+    base = tmp_path / "t.db"
+    assert active_category_labels(base) == []
+    init_db(base)
+    assert active_category_labels(base) == []
+    conn = sqlite3.connect(base)
+    conn.execute("INSERT INTO category (parent_id, label, depth, active) VALUES (NULL, 'Banque', 0, 1)")
+    conn.execute("INSERT INTO category (parent_id, label, depth, active) VALUES (NULL, 'Archives', 0, 0)")
+    conn.execute("INSERT INTO category (parent_id, label, depth, active) VALUES (NULL, 'Factures', 0, 1)")
+    conn.commit()
+    conn.close()
+    assert active_category_labels(base) == ["Banque", "Factures"]
+
+
 def test_admin_state_helpers(tmp_path):
     """TU-110 (T9.2, A.2.1): base_initialized / tree_loaded / has_query_history detection helpers."""
     from personaldocagent.db.connection import init_db
