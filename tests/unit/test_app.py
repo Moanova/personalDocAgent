@@ -162,10 +162,10 @@ def test_job_state_lives_in_imported_module():
     assert app.JOB_STATE is ui_state.JOB_STATE
 
 
-def test_wait_thread_uses_indeterminate_spinner():
-    """TU-108 (T9.2, C.3): while running, _wait_thread shows a spinner with elapsed seconds
-    (no percentage) and reruns; once done it returns (result, error); idle -> (None, None)."""
-    import contextlib
+def test_wait_thread_uses_inline_status_widget():
+    """TU-108 (T9.2, C.3): while running, _wait_thread shows an inline st.status (state="running",
+    elapsed seconds, no percentage) and reruns; once done it shows state="complete" (or
+    "error") and returns (result, error); idle -> (None, None)."""
     import threading
     import time
 
@@ -173,11 +173,10 @@ def test_wait_thread_uses_indeterminate_spinner():
 
     class FakeSt:
         def __init__(self):
-            self.spinner_texts = []
+            self.statuses = []
 
-        def spinner(self, text):
-            self.spinner_texts.append(text)
-            return contextlib.nullcontext()
+        def status(self, text, state):
+            self.statuses.append((text, state))
 
         def rerun(self):
             raise RuntimeError("rerun")
@@ -190,24 +189,35 @@ def test_wait_thread_uses_indeterminate_spinner():
         release.wait(5)
         return {"ok": True}
 
+    def boom():
+        raise ValueError("boom")
+
     fake = FakeSt()
-    assert _wait_thread(fake, "tu108_idle", "x") == (None, None)
+    assert _wait_thread(fake, "tu108_idle", "X") == (None, None)
     run_in_thread("tu108", job)
+    run_in_thread("tu108_err", boom)
     assert started.wait(5)
     try:
-        _wait_thread(fake, "tu108", "Pipeline en cours...")
+        _wait_thread(fake, "tu108", "Pipeline")
         raise AssertionError("should have rerun while running")
     except RuntimeError:
         pass
     try:
-        assert fake.spinner_texts and "Pipeline en cours..." in fake.spinner_texts[0]
-        assert "%" not in fake.spinner_texts[0]
-        assert " s)" in fake.spinner_texts[0]
+        assert fake.statuses[-1][1] == "running"
+        assert "Pipeline running..." in fake.statuses[-1][0]
+        assert "%" not in fake.statuses[-1][0]
+        assert " s)" in fake.statuses[-1][0]
         release.set()
         deadline = time.time() + 5
-        while time.time() < deadline and JOB_STATE["tu108"]["status"] == "running":
+        while time.time() < deadline and any(
+            JOB_STATE[k]["status"] == "running" for k in ("tu108", "tu108_err")
+        ):
             time.sleep(0.05)
-        assert _wait_thread(fake, "tu108", "Pipeline en cours...") == ({"ok": True}, None)
+        assert _wait_thread(fake, "tu108", "Pipeline") == ({"ok": True}, None)
+        assert fake.statuses[-1][1] == "complete" and "Pipeline done" in fake.statuses[-1][0]
+        assert _wait_thread(fake, "tu108_err", "Review") == (None, "boom")
+        assert fake.statuses[-1][1] == "error" and "Review failed" in fake.statuses[-1][0]
     finally:
         release.set()
         JOB_STATE.pop("tu108", None)
+        JOB_STATE.pop("tu108_err", None)

@@ -143,17 +143,21 @@ def _wait_thread(st, state_key: str, label: str):
     """Poll a background job on every script rerun (main thread only, NOT inside the button
     branch: st.rerun() restarts the script from the top, where the button is no longer pressed).
 
-    Returns (None, None) when no job was started; while the job runs, shows an indeterminate
-    spinner with the elapsed time (no computed percentage) and reruns; once done, returns
-    (result, error)."""
+    Returns (None, None) when no job was started; while the job runs, shows an inline st.status
+    widget with the elapsed time (indeterminate, no computed percentage) and reruns; once done,
+    shows a final complete/error status and returns (result, error)."""
     state = JOB_STATE.get(state_key)
     if state is None:
         return None, None
+    elapsed = int(time.time() - state["start"])
     if state["status"] == "running":
-        elapsed = int(time.time() - state["start"])
-        with st.spinner(f"{label} ({elapsed} s)"):
-            time.sleep(0.2)
-            st.rerun()
+        st.status(f"{label} running... ({elapsed} s)", state="running")
+        time.sleep(0.2)
+        st.rerun()
+    if state["error"] is not None:
+        st.status(f"{label} failed ({elapsed} s)", state="error")
+    else:
+        st.status(f"{label} done ({elapsed} s)", state="complete")
     return state["result"], state["error"]
 
 
@@ -254,7 +258,7 @@ def main() -> None:
                 return out
 
             run_in_thread(key, job)
-        result, error = _wait_thread(st, key, "Pipeline en cours...")
+        result, error = _wait_thread(st, key, "Pipeline")
         if error is not None:
             st.error(error)
         elif result is not None:
@@ -271,7 +275,7 @@ def main() -> None:
         key = "review"
         if st.button("Lancer review") and JOB_STATE.get(key, {}).get("status") != "running":
             run_in_thread(key, lambda: review_base(config_dir, base))
-        result, error = _wait_thread(st, key, "Review en cours...")
+        result, error = _wait_thread(st, key, "Review")
         if error is not None:
             st.error(error)
         elif result is not None:

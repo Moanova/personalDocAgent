@@ -190,4 +190,4 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
-| TU-108 | T9.2 (C.3) | `_wait_thread` : spinner indéterminé + temps écoulé (pas de %) pendant le job, puis `(result, error)` ; idle → `(None, None)` | `tests/unit/test_app.py` |
+| TU-108 | T9.2 (C.3) | `_wait_thread` : widget `st.status` en ligne (state=running + temps écoulé, pas de %) pendant le job, puis complete/error et `(result, error)` ; idle → `(None, None)` | `tests/unit/test_app.py` |
