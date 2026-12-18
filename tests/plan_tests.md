@@ -195,3 +195,7 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
 | TU-109 | T9.2 (C.2.3) | `resolve_category` : libellé inconnu → `ValueError` avec suggestions de libellés actifs proches (« did you mean: ... »), ou nombre de catégories actives si aucune | `tests/unit/test_classification.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-110 | T9.2 (A.2.1) | Helpers `base_initialized` / `tree_loaded` / `has_query_history` : détection de l'état (base initialisée, arbre chargé, historique non vide) | `tests/unit/test_app.py` |

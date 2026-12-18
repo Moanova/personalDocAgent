@@ -154,6 +154,31 @@ def test_run_in_thread_reports_result_and_error():
         JOB_STATE.pop("tu103_ko", None)
 
 
+def test_admin_state_helpers(tmp_path):
+    """TU-110 (T9.2, A.2.1): base_initialized / tree_loaded / has_query_history detection helpers."""
+    from personaldocagent.db.connection import init_db
+
+    from app import base_initialized, has_query_history, tree_loaded
+
+    base = tmp_path / "t.db"
+    assert not base_initialized(base)
+    assert not tree_loaded(base)
+    init_db(base)
+    assert base_initialized(base)
+    assert not tree_loaded(base)
+    conn = sqlite3.connect(base)
+    conn.execute("INSERT INTO category (parent_id, label, depth, active) VALUES (NULL, 'X', 0, 1)")
+    conn.commit()
+    conn.close()
+    assert tree_loaded(base)
+    hist = tmp_path / "history.json"
+    assert not has_query_history(hist)
+    hist.write_text("[]", encoding="utf-8")
+    assert not has_query_history(hist)
+    hist.write_text('[{"role": "user", "content": "hi"}]', encoding="utf-8")
+    assert has_query_history(hist)
+
+
 def test_job_state_lives_in_imported_module():
     """TU-107 (T9.2, fix C.3): the job state must live in an imported module (cached in
     sys.modules), not in app.py's __main__ namespace, which Streamlit resets on every rerun."""

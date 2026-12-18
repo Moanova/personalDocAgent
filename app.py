@@ -121,6 +121,96 @@ def connect_ro(base: Path) -> sqlite3.Connection:
     return sqlite3.connect(f"file:{base}?mode=ro", uri=True)
 
 
+def base_initialized(base: Path) -> bool:
+    """True when the base file exists and already has the schema (document table)."""
+    base = Path(base)
+    if not base.is_file():
+        return False
+    try:
+        conn = sqlite3.connect(f"file:{base}?mode=ro", uri=True)
+        try:
+            row = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'document'"
+            ).fetchone()
+            return row is not None
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return False
+
+
+def tree_loaded(base: Path) -> bool:
+    """True when the base already contains at least one category."""
+    base = Path(base)
+    if not base.is_file():
+        return False
+    try:
+        conn = sqlite3.connect(f"file:{base}?mode=ro", uri=True)
+        try:
+            return conn.execute("SELECT COUNT(*) FROM category").fetchone()[0] > 0
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return False
+
+
+def has_query_history(history_path: Path) -> bool:
+    """True when the persisted query history file exists and is non-empty."""
+    history_path = Path(history_path)
+    if not history_path.is_file():
+        return False
+    try:
+        return bool(json.loads(history_path.read_text(encoding="utf-8")))
+    except (ValueError, OSError):
+        return False
+
+
+def load_category_tree(config_dir: Path, base: Path) -> int:
+    """Load the classification seed into the base; returns the number of categories loaded."""
+    from personaldocagent.classification import load_tree
+    from personaldocagent.db.connection import connect
+
+    conn = connect(base)
+    try:
+        return load_tree(conn, Path(config_dir) / "classification.yaml")
+    finally:
+        conn.close()
+
+
+def reset_context_memory() -> None:
+    """Delete the persisted query memory files (history + usage sidecar, T7.4 reset-query)."""
+    from personaldocagent.interrogation import agent as query_agent
+
+    for p in (query_agent.DEFAULT_HISTORY_PATH, query_agent.DEFAULT_USAGE_PATH):
+        if p.is_file():
+            p.unlink()
+
+
+def _confirm_dialog(st, flag: str, title: str, body: str) -> str:
+    """Render a modal confirm dialog while st.session_state["confirm"] == flag.
+
+    Returns "confirm" or "cancel" on the run where the corresponding button was clicked
+    (the flag is cleared), "" otherwise."""
+    if st.session_state.get("confirm") != flag:
+        return ""
+    result = ""
+
+    @st.dialog(title)
+    def _dialog():
+        nonlocal result
+        st.write(body)
+        c1, c2 = st.columns(2)
+        if c1.button("Confirm", width=250):
+            result = "confirm"
+        if c2.button("Cancel", width=250):
+            result = "cancel"
+
+    _dialog()
+    if result:
+        st.session_state.pop("confirm", None)
+    return result
+
+
 def run_in_thread(state_key: str, fn) -> None:
     """Run fn() in a background thread; result/error land in JOB_STATE[state_key] (imported module: survives Streamlit reruns).
 
@@ -173,7 +263,6 @@ def main() -> None:
     """Streamlit UI entry point (run via: personaldocagent ui)."""
     import streamlit as st
 
-    from personaldocagent.classification import load_tree
     from personaldocagent.config import load_config
     from personaldocagent.db.connection import connect, init_db
     from personaldocagent.interrogation import agent as query_agent
@@ -207,24 +296,68 @@ def main() -> None:
         st.error(str(exc))
         st.stop()
 
-    tab_admin, tab_ops, tab_query = st.tabs(["Base & config", "Operations", "Interrogation"])
+    tab_admin, tab_ops, tab_query = st.tabs(["Administration", "Operations", "Interrogation"])
 
     with tab_admin:
-        st.subheader("Base")
-        if st.button("init-db", width=250):
+        st.subheader("Database")
+        if st.button("Initialize the Application Database", width=250):
+            if base_initialized(base):
+                st.session_state["confirm"] = "init-db"
+            else:
+                init_db(base)
+                st.success(f"Database initialized: {base}")
+        choice = _confirm_dialog(
+            st, "init-db", "Database already initialized",
+            "The application database is already initialized. Re-initialize it? Existing data is kept.",
+        )
+        if choice == "confirm":
             init_db(base)
-            st.success(f"Base initialisée : {base}")
-        if st.button("load-tree", width=250):
-            conn = connect(base)
-            try:
-                n = load_tree(conn, config_dir / "classification.yaml")
-            finally:
-                conn.close()
-            st.success(f"{n} catégories chargées")
+            st.success(f"Database initialized: {base}")
+            st.rerun()
+        elif choice == "cancel":
+            st.rerun()
+
+        if st.button("Reset Context Memory", width=250):
+            if has_query_history(query_agent.DEFAULT_HISTORY_PATH):
+                st.session_state["confirm"] = "reset-query"
+            else:
+                reset_context_memory()
+                st.session_state.pop("chat_history", None)
+                st.success("Conversation memory cleared.")
+        choice = _confirm_dialog(
+            st, "reset-query", "Conversation memory not empty",
+            "Query history exists. Reset the conversation memory?",
+        )
+        if choice == "confirm":
+            reset_context_memory()
+            st.session_state.pop("chat_history", None)
+            st.success("Conversation memory cleared.")
+            st.rerun()
+        elif choice == "cancel":
+            st.rerun()
+
+        if st.button("Load the Application's Category Tree", width=250):
+            if tree_loaded(base):
+                st.session_state["confirm"] = "load-tree"
+            else:
+                n = load_category_tree(config_dir, base)
+                st.success(f"{n} categories loaded")
+        choice = _confirm_dialog(
+            st, "load-tree", "Category tree already loaded",
+            "A category tree is already loaded. Reload it? Existing categories are kept (idempotent).",
+        )
+        if choice == "confirm":
+            n = load_category_tree(config_dir, base)
+            st.success(f"{n} categories loaded")
+            st.rerun()
+        elif choice == "cancel":
+            st.rerun()
+
+        st.divider()
         st.subheader("Configuration")
         files = editable_config_files(config_dir)
         if not files:
-            st.info("Aucun fichier de configuration éditable trouvé.")
+            st.info("No editable configuration file found.")
         selected = st.selectbox("Fichier", files) if files else None
         if selected:
             content = (config_dir / selected).read_text(encoding="utf-8")
@@ -233,16 +366,12 @@ def main() -> None:
                 try:
                     save_config_file(config_dir, selected, edited)
                 except (ValueError, OSError) as exc:
-                    st.error(f"Enregistrement refusé : {exc}")
+                    st.error(f"Save refused: {exc}")
                 else:
-                    st.success(f"{selected} enregistré et journalisé.")
+                    st.success(f"{selected} saved and journalled.")
                     if selected == "classification.yaml":
-                        conn = connect(base)
-                        try:
-                            n = load_tree(conn, config_dir / "classification.yaml")
-                        finally:
-                            conn.close()
-                        st.info(f"Arbre rechargé : {n} catégories.")
+                        n = load_category_tree(config_dir, base)
+                        st.info(f"Category tree reloaded: {n} categories.")
 
     with tab_ops:
         st.subheader("Pipeline")
@@ -322,12 +451,6 @@ def main() -> None:
                 st.success(f"Document {report['doc_id']} oublié ; source exclue : {report['source_file']}")
             finally:
                 conn.close()
-        if st.button("reset-query", width=250):
-            for p in (query_agent.DEFAULT_HISTORY_PATH, query_agent.DEFAULT_USAGE_PATH):
-                if p.is_file():
-                    p.unlink()
-            st.session_state.pop("chat_history", None)
-            st.success("Mémoire de conversation vidée.")
 
     with tab_query:
         st.subheader("Chat")
