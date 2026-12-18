@@ -24,6 +24,8 @@ from pathlib import Path
 
 import yaml
 
+from personaldocagent.ui_state import JOB_STATE
+
 ROOT = Path(__file__).resolve().parent
 DEFAULT_CONFIG_DIR = Path("config")
 DEFAULT_BASE = Path("data") / "personaldocagent.db"
@@ -119,23 +121,20 @@ def connect_ro(base: Path) -> sqlite3.Connection:
     return sqlite3.connect(f"file:{base}?mode=ro", uri=True)
 
 
-_JOB_STATE: dict[str, dict] = {}
-
-
 def run_in_thread(state_key: str, fn) -> None:
-    """Run fn() in a background thread; result/error land in _JOB_STATE[state_key].
+    """Run fn() in a background thread; result/error land in JOB_STATE[state_key] (imported module: survives Streamlit reruns).
 
     Plain dict, not st.session_state: the worker thread must never touch Streamlit APIs
     (st is imported inside main(), and session state is main-thread only)."""
-    _JOB_STATE[state_key] = {"status": "running", "result": None, "error": None, "start": time.time()}
+    JOB_STATE[state_key] = {"status": "running", "result": None, "error": None, "start": time.time()}
 
     def target():
         try:
-            _JOB_STATE[state_key]["result"] = fn()
+            JOB_STATE[state_key]["result"] = fn()
         except Exception as exc:  # noqa: BLE001 - surfaced via st.error in the UI
-            _JOB_STATE[state_key]["error"] = str(exc)
+            JOB_STATE[state_key]["error"] = str(exc)
         finally:
-            _JOB_STATE[state_key]["status"] = "done"
+            JOB_STATE[state_key]["status"] = "done"
 
     threading.Thread(target=target, daemon=True).start()
 
@@ -146,7 +145,7 @@ def _wait_thread(st, state_key: str, label: str):
 
     Returns (None, None) when no job was started; while the job runs, animates the progress bar
     and reruns; once done, returns (result, error)."""
-    state = _JOB_STATE.get(state_key)
+    state = JOB_STATE.get(state_key)
     if state is None:
         return None, None
     if state["status"] == "running":
@@ -234,7 +233,7 @@ def main() -> None:
         st.subheader("Pipeline")
         do_analyze = st.checkbox("Inclure l'analyse (--analyze)")
         key = "pipeline"
-        if st.button("Lancer pipeline") and _JOB_STATE.get(key, {}).get("status") != "running":
+        if st.button("Lancer pipeline") and JOB_STATE.get(key, {}).get("status") != "running":
 
             def job():
                 results = run(config_dir, base)
@@ -269,7 +268,7 @@ def main() -> None:
 
         st.subheader("Review (reprise ciblée)")
         key = "review"
-        if st.button("Lancer review") and _JOB_STATE.get(key, {}).get("status") != "running":
+        if st.button("Lancer review") and JOB_STATE.get(key, {}).get("status") != "running":
             run_in_thread(key, lambda: review_base(config_dir, base))
         result, error = _wait_thread(st, key, "Review en cours...")
         if error is not None:

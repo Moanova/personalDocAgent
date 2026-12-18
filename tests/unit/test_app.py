@@ -126,10 +126,10 @@ def test_app_imports_without_launching_server():
 
 def test_run_in_thread_reports_result_and_error():
     """TU-103 (T9.2, fix C.2.1/C.2.2): run_in_thread never references st (NameError fix) and
-    stores result/error/status in app._JOB_STATE from the worker thread."""
+    stores result/error/status in app.JOB_STATE from the worker thread."""
     import time
 
-    from app import _JOB_STATE, run_in_thread
+    from app import JOB_STATE, run_in_thread
 
     def boom():
         raise ValueError("boom")
@@ -138,17 +138,25 @@ def test_run_in_thread_reports_result_and_error():
     run_in_thread("tu103_ko", boom)
     deadline = time.time() + 5
     while time.time() < deadline and any(
-        _JOB_STATE[k]["status"] == "running" for k in ("tu103_ok", "tu103_ko")
+        JOB_STATE[k]["status"] == "running" for k in ("tu103_ok", "tu103_ko")
     ):
         time.sleep(0.05)
     try:
-        assert _JOB_STATE["tu103_ok"]["status"] == "done"
-        assert _JOB_STATE["tu103_ok"]["result"] == 42
-        assert _JOB_STATE["tu103_ok"]["error"] is None
-        assert "start" in _JOB_STATE["tu103_ok"]
-        assert _JOB_STATE["tu103_ko"]["status"] == "done"
-        assert _JOB_STATE["tu103_ko"]["result"] is None
-        assert _JOB_STATE["tu103_ko"]["error"] == "boom"
+        assert JOB_STATE["tu103_ok"]["status"] == "done"
+        assert JOB_STATE["tu103_ok"]["result"] == 42
+        assert JOB_STATE["tu103_ok"]["error"] is None
+        assert "start" in JOB_STATE["tu103_ok"]
+        assert JOB_STATE["tu103_ko"]["status"] == "done"
+        assert JOB_STATE["tu103_ko"]["result"] is None
+        assert JOB_STATE["tu103_ko"]["error"] == "boom"
     finally:
-        _JOB_STATE.pop("tu103_ok", None)
-        _JOB_STATE.pop("tu103_ko", None)
+        JOB_STATE.pop("tu103_ok", None)
+        JOB_STATE.pop("tu103_ko", None)
+
+
+def test_job_state_lives_in_imported_module():
+    """TU-107 (T9.2, fix C.3): the job state must live in an imported module (cached in
+    sys.modules), not in app.py's __main__ namespace, which Streamlit resets on every rerun."""
+    import personaldocagent.ui_state as ui_state
+
+    assert app.JOB_STATE is ui_state.JOB_STATE

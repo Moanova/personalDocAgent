@@ -183,3 +183,7 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | TU-104 | T9.2 (C.3) | `log_command` : ligne horodatée ajoutée par appel ; ne lève jamais sur chemin inécrivable | `tests/unit/test_journal.py` |
 | TU-105 | T9.2 (C.3) | `pipeline.run` journalise `pipeline start` + `pipeline done` (acquired/written/duplicates) dans `data/commands.log` | `tests/unit/test_journal.py` |
 | TU-106 | T9.2 (C.3) | `analyze_base` / `review_base` journalisent start + done sur base vide (aucun appel API) | `tests/unit/test_journal.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-107 | T9.2 (C.3) | `app.JOB_STATE` est le même objet que `personaldocagent.ui_state.JOB_STATE` (module importé : persiste entre les reruns Streamlit) | `tests/unit/test_app.py` |
