@@ -345,7 +345,9 @@ def main() -> None:
         st.error(str(exc))
         st.stop()
 
-    tab_admin, tab_ops, tab_query = st.tabs(["Administration", "Operations", "Conversation"])
+    tab_admin, tab_ops, tab_query, tab_queries = st.tabs(
+        ["Administration", "Operations", "Conversation", "Querying"]
+    )
 
     with tab_admin:
         st.subheader("Database")
@@ -576,13 +578,16 @@ def main() -> None:
             with st.chat_message(m["role"]):
                 st.markdown(m["content"])
 
-        st.subheader("Requêtes SQL prédéfinies")
+    with tab_queries:
+        st.subheader("Predefined Queries")
         try:
             queries = load_predefined_queries(config_dir)
         except ValueError as exc:
             st.error(str(exc))
         else:
-            choice = st.selectbox("Requête", [q["name"] for q in queries])
+            choice = st.selectbox(
+                "Query", [q["name"] for q in queries], label_visibility="collapsed"
+            )
             selected = next(q for q in queries if q["name"] == choice)
             conn = connect_ro(base)
             try:
@@ -593,7 +598,7 @@ def main() -> None:
             import pandas as pd
 
             df = pd.DataFrame(rows, columns=selected["columns"] if len(selected["columns"]) == len(col_names) else col_names)
-            st.dataframe(df, width="stretch")
+            st.dataframe(df, width="stretch", hide_index=True)
 
     question = st.chat_input("What would you like to do or know?")
     if question:
