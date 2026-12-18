@@ -207,3 +207,7 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
 | TU-112 | T9.2 (A.2.2.4) | `document_options` : options « doc_id — title (catégorie courante) », triées par doc_id ; sans catégorie → 'uncategorized' ; base absente → [] | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-113 | T9.2 (A.2.3) | `visible_messages` : seuls les messages user/assistant à contenu non vide sont affichés (pas de bulle vide pour les appels d'outils) | `tests/unit/test_app.py` |

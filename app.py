@@ -197,6 +197,12 @@ def document_options(base: Path) -> list[tuple[int, str]]:
         return []
 
 
+def visible_messages(history: list) -> list[dict]:
+    """Chat messages to display: user/assistant roles with non-empty content. Assistant messages
+    carrying only tool_calls (content None/empty) and tool results are hidden (no empty bubbles)."""
+    return [m for m in history if m.get("role") in ("user", "assistant") and m.get("content")]
+
+
 def has_query_history(history_path: Path) -> bool:
     """True when the persisted query history file exists and is non-empty."""
     history_path = Path(history_path)
@@ -339,7 +345,7 @@ def main() -> None:
         st.error(str(exc))
         st.stop()
 
-    tab_admin, tab_ops, tab_query = st.tabs(["Administration", "Operations", "Interrogation"])
+    tab_admin, tab_ops, tab_query = st.tabs(["Administration", "Operations", "Conversation"])
 
     with tab_admin:
         st.subheader("Database")
@@ -563,34 +569,12 @@ def main() -> None:
             st.rerun()
 
     with tab_query:
-        st.subheader("Chat")
         if "chat_history" not in st.session_state:
-            st.session_state["chat_history"] = query_agent.load_history(query_agent.DEFAULT_HISTORY_PATH)
-        history = st.session_state["chat_history"]
-        for m in history:
-            if m.get("role") in ("user", "assistant"):
-                with st.chat_message(m["role"]):
-                    st.markdown(m.get("content") or "")
-        if not history:
-            st.container(border=True).markdown("*Posez vos questions à l'agent.*")
-        question = st.chat_input("Votre question")
-        if question:
-            agents = load_config(config_dir).agents
-            conn = connect(base)
-            try:
-                answer = query_agent.ask(
-                    question, history=history, conn=conn, agents=agents, config_dir=config_dir
-                )
-            except Exception as exc:  # noqa: BLE001 - surfaced via st.error
-                st.error(str(exc))
-            else:
-                with st.chat_message("user"):
-                    st.markdown(question)
-                with st.chat_message("assistant"):
-                    st.markdown(answer)
-                query_agent.save_history(query_agent.DEFAULT_HISTORY_PATH, history)
-            finally:
-                conn.close()
+            st.session_state["chat_history"] = []
+        session_history = st.session_state["chat_history"]
+        for m in visible_messages(session_history):
+            with st.chat_message(m["role"]):
+                st.markdown(m["content"])
 
         st.subheader("Requêtes SQL prédéfinies")
         try:
@@ -610,6 +594,28 @@ def main() -> None:
 
             df = pd.DataFrame(rows, columns=selected["columns"] if len(selected["columns"]) == len(col_names) else col_names)
             st.dataframe(df, width="stretch")
+
+    question = st.chat_input("What would you like to do or know?")
+    if question:
+        agents = load_config(config_dir).agents
+        conn = connect(base)
+        try:
+            full_history = query_agent.load_history(query_agent.DEFAULT_HISTORY_PATH) + session_history
+            before = len(full_history)
+            answer = query_agent.ask(
+                question, history=full_history, conn=conn, agents=agents, config_dir=config_dir
+            )
+        except Exception as exc:  # noqa: BLE001 - surfaced via st.error
+            st.error(str(exc))
+        else:
+            query_agent.save_history(query_agent.DEFAULT_HISTORY_PATH, full_history)
+            session_history.extend(full_history[before:])
+            with st.chat_message("user"):
+                st.markdown(question)
+            with st.chat_message("assistant"):
+                st.markdown(answer)
+        finally:
+            conn.close()
 
 
 if __name__ == "__main__":

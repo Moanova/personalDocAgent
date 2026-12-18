@@ -203,6 +203,25 @@ def test_document_options(tmp_path):
     ]
 
 
+def test_visible_messages_filters_tool_noise():
+    """TU-113 (T9.2, A.2.3): only user/assistant messages with non-empty content are displayed —
+    assistant tool-call messages (content None) and tool results produce no empty bubble."""
+    from app import visible_messages
+
+    history = [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "How many invoices?"},
+        {"role": "assistant", "content": None, "tool_calls": [{"id": "1"}]},
+        {"role": "tool", "tool_call_id": "1", "content": "3 rows"},
+        {"role": "assistant", "content": "There are 3 invoices."},
+        {"role": "assistant", "content": ""},
+    ]
+    assert visible_messages(history) == [
+        {"role": "user", "content": "How many invoices?"},
+        {"role": "assistant", "content": "There are 3 invoices."},
+    ]
+
+
 def test_admin_state_helpers(tmp_path):
     """TU-110 (T9.2, A.2.1): base_initialized / tree_loaded / has_query_history detection helpers."""
     from personaldocagent.db.connection import init_db
