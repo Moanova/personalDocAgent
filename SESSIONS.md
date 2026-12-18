@@ -947,5 +947,7 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 ### Blocages
 - Aucun (`BLOCKERS.md` non créé).
 
+- **Retours v2 reçus et enregistrés** dans la fiche T9.2 (remplace la v1) : suppression des champs d'information à gauche des boutons (remplacés par des fenêtres de confirmation pour init-db/reset-query/load-tree), de la contrainte de position de la case « Inclure l'analyse » et de la question succès/échec de A.2.1.2.
+
 ### Prochaine séance
-- Retest utilisateur du fix C.2.1/C.2.2 (pipeline/review dans l'UI), puis suite des points T9.2 un par un (A. UI, B. requêtes, C.1/C.2.3 restants) ; validation des tâches en « En revue » (T7.4, T7.6, T9.1) ; PR dev → main sur instruction explicite.
+- Retest utilisateur du fix C.2.1/C.2.2 (pipeline/review dans l'UI), puis suite des points T9.2 v2 un par un (A. UI, B. requêtes, C.1/C.2.3 restants) ; validation des tâches en « En revue » (T7.4, T7.6, T9.1) ; PR dev → main sur instruction explicite.
