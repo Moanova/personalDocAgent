@@ -142,13 +142,13 @@ Interface simple en local (Streamlit) pour administrer et utiliser l'application
 
 
 ## En cours
-T9.2
 
 
 ## En revue
 T7.4
 T7.6
 T9.1
+T9.2
 
 
 ## Terminé
