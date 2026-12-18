@@ -358,11 +358,15 @@ def main() -> None:
         files = editable_config_files(config_dir)
         if not files:
             st.info("No editable configuration file found.")
-        selected = st.selectbox("Fichier", files) if files else None
+        selected = (
+            st.selectbox("Configuration File", files, help="Select the configuration file to edit")
+            if files
+            else None
+        )
         if selected:
             content = (config_dir / selected).read_text(encoding="utf-8")
             edited = st.text_area(selected, value=content, height=400)
-            if st.button("Enregistrer", width=250):
+            if st.button("Save File", width=250, help="Validate then save the file (atomic write)"):
                 try:
                     save_config_file(config_dir, selected, edited)
                 except (ValueError, OSError) as exc:
