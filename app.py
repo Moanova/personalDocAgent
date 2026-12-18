@@ -379,9 +379,16 @@ def main() -> None:
 
     with tab_ops:
         st.subheader("Pipeline")
-        do_analyze = st.checkbox("Inclure l'analyse (--analyze)")
+        do_analyze = st.checkbox(
+            "Include analysis (--analyze)",
+            help="Also run the analysis step (pipeline --analyze) after acquisition",
+        )
         key = "pipeline"
-        if st.button("Lancer pipeline", width=250) and JOB_STATE.get(key, {}).get("status") != "running":
+        if st.button(
+            "Launch Pipeline",
+            width=250,
+            help="Run acquisition + persistence (and the analysis step if the checkbox is ticked)",
+        ) and JOB_STATE.get(key, {}).get("status") != "running":
 
             def job():
                 results = run(config_dir, base)
@@ -406,23 +413,30 @@ def main() -> None:
             st.error(error)
         elif result is not None:
             cols = st.columns(4)
-            cols[0].metric("Acquis", result["acquis"])
-            cols[1].metric("Écrits", result["written"])
-            cols[2].metric("Doublons", result["duplicates"])
+            cols[0].metric("Acquired", result["acquis"])
+            cols[1].metric("Written", result["written"])
+            cols[2].metric("Duplicates", result["duplicates"])
             if do_analyze:
-                cols[3].metric("Analysés", result.get("analyzed", 0))
+                cols[3].metric("Analyzed", result.get("analyzed", 0))
                 q = result.get("quality", {})
-                st.write(f"Issuers en attente : {q.get('pending_issuers', 0)} — confiance < seuil : {q.get('low_confidence', 0)}")
+                st.write(f"Pending issuers: {q.get('pending_issuers', 0)} — low confidence: {q.get('low_confidence', 0)}")
 
-        st.subheader("Review (reprise ciblée)")
+        st.divider()
+        st.subheader("Review")
         key = "review"
-        if st.button("Lancer review", width=250) and JOB_STATE.get(key, {}).get("status") != "running":
+        if st.button(
+            "Launch Review",
+            width=250,
+            help="Re-analyze only the documents flagged for review (low confidence or pending issuer)",
+        ) and JOB_STATE.get(key, {}).get("status") != "running":
             run_in_thread(key, lambda: review_base(config_dir, base))
         result, error = _wait_thread(st, key, "Review")
         if error is not None:
             st.error(error)
         elif result is not None:
-            st.write(f"Retraités : {result['reviewed']} — encore en attente : {result['still_pending']} — échoués : {result['failed']}")
+            st.write(f"Re-analyzed: {result['reviewed']} — still pending: {result['still_pending']} — failed: {result['failed']}")
+
+        st.divider()
 
         st.subheader("Reclassify")
         from_label = st.text_input("Depuis (label)")
