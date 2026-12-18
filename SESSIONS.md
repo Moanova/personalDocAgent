@@ -930,3 +930,22 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Retours de test de l'UI (T9.1, `personaldocagent ui`) ; validation utilisateur des tâches en « En revue » (T7.4, T7.6, T9.1 → « Terminé »).
+
+---
+
+## 2026-12-18 — Séance 51 : retours de test UI (T9.1) enregistrés dans une nouvelle tâche T9.2 (validation)
+
+### Actions réalisées
+- **Tâche T9.2 créée dans le kanban** (`docs/projet/kanban.md`, EPIC E9) : « Retours de test de l'UI Streamlit (améliorations d'UI + correctifs d'exécution) », colonne « À faire », dépendance T9.1 ; description ajoutée dans « Description des tâches ».
+- **Retours de test enregistrés en détail** dans la fiche `docs/tasks/T9.2_retours_test_ui.md` : A. UI (sidebar, volet Administration ex « Base & config », volet Operations, volet Conversation ex « Interrogation », nouveau volet « Querying »), B. traduction en anglais des requêtes prédéfinies (2 fichiers JSON), C. exécution (warning `use_container_width`, `NameError: st` dans `run_in_thread` pour pipeline et review, erreur `reclassify` sur catégorie inconnue) + questions ouvertes listées.
+- Aucun code modifié.
+
+### Décisions clés
+- Question utilisateur « arrêt propre d'une exécution Streamlit » : réponse actée — **Ctrl+C dans le terminal est le fonctionnement standard** pour arrêter `streamlit run` ; il n'existe pas de bouton/commande d'arrêt du serveur dans l'UI (`st.stop()` ne fait qu'interrompre la réexécution courante du script, pas le serveur).
+- Question « message affiché si `PERSONALDOCAGENT_CONFIG` non renseignée » : constaté dans `app.py:177-179` — **aucun message** n'est affiché dans ce cas (le `st.warning` n'apparaît que si la variable est définie).
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Prise des points T9.2 un par un avec l'utilisateur (conception point par point, cf. fiche T9.2) ; validation des tâches en « En revue » (T7.4, T7.6, T9.1) ; push/PR sur instruction explicite.

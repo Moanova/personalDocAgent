@@ -131,11 +131,16 @@ Interface simple en local (Streamlit) pour administrer et utiliser l'application
 | Tâche | Titre | Dépendances |
 |---|---|---|
 | T9.1 | UI Streamlit : init base, édition config, lancement analyse, chat d'interrogation, SQL prédéfinies | T4.3, T7.3, T8.4 |
+| T9.2 | Retours de test de l'UI Streamlit (améliorations d'UI + correctifs d'exécution) | T9.1 |
 
 
 ---
 
 # Tableau du kanban
+
+## À faire
+T9.2
+
 
 ## En cours
 
@@ -421,3 +426,9 @@ T8.4
 - **Livrables** : `app.py` (une page, chaque fonction UI mappée 1:1 sur une fonction existante testée), dépendance `streamlit` ajoutée à `pyproject.toml` + `uv.lock` régénéré, `README.md`/`README.en.md` (lancement local), validation manuelle de l'UI (la logique métier reste couverte par les tests existants).
 - **Critères d'acceptation** : `streamlit run` en local ouvre l'UI et chaque action fonctionne sur un petit corpus ; aucune exposition réseau ; `pytest` vert.
 - **Dépendances** : T4.3, T7.3, T8.4.
+
+## T9.2 — Retours de test de l'UI Streamlit (améliorations + correctifs)
+- **Objectif** : intégrer les retours de test utilisateur sur l'UI Streamlit livrée en T9.1 (séance 51, consignés en détail dans `docs/tasks/T9.2_retours_test_ui.md`) : anglicisation/renommage des libellés, infobulles, champs d'état à gauche des boutons avec messages de résultat/erreur non rémanents, déplacements de boutons entre volets, nouveau volet « Querying », traduction en anglais des requêtes prédéfinies, correctifs d'exécution (`NameError: st` dans les threads pipeline/review, warning `use_container_width`, erreur `reclassify` sur catégorie cible inconnue).
+- **Livrables** : `app.py`, `config/predefined_queries*.json`, tests (`tests/unit/test_app.py`, `tests/plan_tests.md`), fiche `docs/tasks/T9.2_retours_test_ui.md`, README si besoin.
+- **Critères d'acceptation** : chaque point des retours traité ou arbitré point par point avec l'utilisateur ; `pytest` vert, `pyflakes src` clean, aucun warning Streamlit au lancement.
+- **Dépendances** : T9.1.
