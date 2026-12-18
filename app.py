@@ -184,12 +184,22 @@ def main() -> None:
     st.title("personalDocAgent")
 
     with st.sidebar:
-        st.header("Parametres")
-        config_text = st.text_input("Config", value=str(DEFAULT_CONFIG_DIR))
-        base_text = st.text_input("Base", value=str(DEFAULT_BASE))
+        st.header("Parameters")
+        config_text = st.text_input(
+            "Application Configuration File",
+            value=str(DEFAULT_CONFIG_DIR),
+            help="Enter the Application Configuration File and press Enter to apply",
+        )
+        base_text = st.text_input(
+            "Application Database",
+            value=str(DEFAULT_BASE),
+            help="Enter the Application Database and press Enter to apply",
+        )
         pinned = os.environ.get("PERSONALDOCAGENT_CONFIG")
         if pinned:
-            st.warning(f"Config épinglée par {pinned} (PERSONALDOCAGENT_CONFIG)")
+            st.warning(f"PERSONALDOCAGENT_CONFIG environment variable set to: {pinned}")
+        else:
+            st.info("PERSONALDOCAGENT_CONFIG environment variable not set")
 
     try:
         config_dir, base = _resolve_paths(config_text, base_text)
