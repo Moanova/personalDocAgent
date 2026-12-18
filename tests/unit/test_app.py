@@ -174,6 +174,35 @@ def test_active_category_labels(tmp_path):
     assert active_category_labels(base) == ["Banque", "Factures"]
 
 
+def test_document_options(tmp_path):
+    """TU-112 (T9.2, A.2.2.4): document picker options 'doc_id — title (current category)',
+    ordered by doc_id; document without category -> 'uncategorized'; missing base -> []."""
+    from personaldocagent.db.connection import init_db
+
+    from app import document_options
+
+    base = tmp_path / "t.db"
+    assert document_options(base) == []
+    init_db(base)
+    conn = sqlite3.connect(base)
+    conn.execute("INSERT INTO category (parent_id, label, depth, active) VALUES (NULL, 'Finance', 0, 1)")
+    conn.execute(
+        "INSERT INTO document (dc_title, source_file, date_added, status) VALUES"
+        " ('Facture EDF', '/tmp/a.pdf', '2026-01-01', 'active'),"
+        " ('Note', '/tmp/b.txt', '2026-01-02', 'active')"
+    )
+    conn.execute(
+        "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
+        " VALUES (1, 1, 1, '2026-01-01', NULL)"
+    )
+    conn.commit()
+    conn.close()
+    assert document_options(base) == [
+        (1, "1 — Facture EDF (Finance)"),
+        (2, "2 — Note (uncategorized)"),
+    ]
+
+
 def test_admin_state_helpers(tmp_path):
     """TU-110 (T9.2, A.2.1): base_initialized / tree_loaded / has_query_history detection helpers."""
     from personaldocagent.db.connection import init_db

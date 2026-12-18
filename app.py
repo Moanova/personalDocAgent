@@ -170,6 +170,33 @@ def active_category_labels(base: Path) -> list[str]:
         return []
 
 
+def document_options(base: Path) -> list[tuple[int, str]]:
+    """Documents of the base as (doc_id, display label) for the forget picker.
+
+    Display label: "doc_id — dc_title (current category)"."""
+    base = Path(base)
+    if not base.is_file():
+        return []
+    try:
+        conn = sqlite3.connect(f"file:{base}?mode=ro", uri=True)
+        try:
+            rows = conn.execute(
+                """
+                SELECT d.doc_id, d.dc_title, c.label FROM document d
+                LEFT JOIN document_category dc ON dc.doc_id = d.doc_id AND dc.valid_to IS NULL
+                LEFT JOIN category c ON c.category_id = dc.category_id
+                ORDER BY d.doc_id
+                """
+            ).fetchall()
+            return [
+                (r[0], f"{r[0]} — {r[1] or '(no title)'} ({r[2] or 'uncategorized'})") for r in rows
+            ]
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return []
+
+
 def has_query_history(history_path: Path) -> bool:
     """True when the persisted query history file exists and is non-empty."""
     history_path = Path(history_path)
@@ -495,18 +522,45 @@ def main() -> None:
 
         st.divider()
 
-        st.subheader("Forget / reset-query")
-        doc_id = st.number_input("doc_id à oublier", min_value=1, step=1)
-        if st.button("Forget", width=250):
+        st.subheader("Forget Document")
+        options = document_options(base)
+        label_to_id = {label: doc_id for doc_id, label in options}
+        choice = (
+            st.selectbox(
+                "Document to forget",
+                list(label_to_id),
+                placeholder="Select a document",
+                help="Documents of the application database (type to filter)",
+            )
+            if options
+            else None
+        )
+        if st.button(
+            "Forget Document",
+            width=250,
+            help="Purge the document from the database and exclude its source file from future indexing",
+        ) and choice:
+            st.session_state["confirm"] = "forget"
+        dialog_choice = _confirm_dialog(
+            st,
+            "forget",
+            "Forget document?",
+            f"Purge '{choice}' from the database and exclude its source file from future indexing?"
+            " The physical file is never touched.",
+        )
+        if dialog_choice == "confirm" and choice:
             conn = connect(base)
             try:
-                report = forget_document(conn, int(doc_id), config_dir)
+                report = forget_document(conn, label_to_id[choice], config_dir)
             except ValueError as exc:
                 st.error(str(exc))
             else:
-                st.success(f"Document {report['doc_id']} oublié ; source exclue : {report['source_file']}")
+                st.success(f"Document {report['doc_id']} forgotten; source excluded: {report['source_file']}")
             finally:
                 conn.close()
+            st.rerun()
+        elif dialog_choice == "cancel":
+            st.rerun()
 
     with tab_query:
         st.subheader("Chat")
