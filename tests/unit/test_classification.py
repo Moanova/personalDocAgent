@@ -132,6 +132,18 @@ def test_resolve_category_normalized_exact(conn, seed):
         resolve_category(conn, "banque")
 
 
+def test_resolve_category_unknown_label_suggests_close_matches(conn, seed):
+    """TU-109 (T9.2, C.2.3): libellé inconnu -> ValueError avec suggestions de libellés actifs
+    proches (ou le nombre de catégories actives si aucune suggestion)."""
+    from personaldocagent.classification import resolve_category
+
+    load_tree(conn, seed)
+    with pytest.raises(ValueError, match=r"Unknown category label: 'Relevés de compt'.*did you mean:.*Relevés de compte"):
+        resolve_category(conn, "Relevés de compt")
+    with pytest.raises(ValueError, match=r"Unknown category label: 'zzz'.*\(\d+ active categories\)"):
+        resolve_category(conn, "zzz")
+
+
 def test_reclassify_moves_all_rows_and_keeps_history(conn, seed):
     """TU-63 (T8.2): toutes les lignes de la source déplacées, is_primary propagé, valid_to clôturé."""
     from personaldocagent.classification import reclassify

@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         duplicates = sum(1 for r in results if not r.written and r.reason == "duplicate")
         print(f"Step 0 acquisition: {len(results)} document(s) acquired")
         print(f"Step 1 persistence: {written} written, {duplicates} duplicate(s)")
-        print(f"Rejections journalled in {DEFAULT_REJECTION_LOG}")
+        print(f"Rejections logged in {DEFAULT_REJECTION_LOG}")
         if args.analyze:
             records = analyze_base(args.config, args.base, with_issuers=True, persist=True)
             print(f"Step 2 analysis: {len(records)} analyzed")
@@ -197,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             report = forget_document(conn, args.doc_id, args.config)
         except ValueError as exc:
-            print(f"Erreur: {exc}")
+            print(f"Error: {exc}")
             return 1
         finally:
             conn.close()
@@ -233,7 +233,7 @@ def main(argv: list[str] | None = None) -> int:
                     try:
                         print(ask(question, history=history, conn=conn, agents=agents, config_dir=args.config))
                     except Exception as exc:
-                        print(f"Erreur: {exc}")
+                        print(f"Error: {exc}")
         finally:
             save_history(DEFAULT_HISTORY_PATH, history)
             conn.close()

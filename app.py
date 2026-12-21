@@ -22,7 +22,11 @@ import threading
 import time
 from pathlib import Path
 
+import pandas as pd
 import yaml
+
+from personaldocagent.db.connection import connect_ro
+from personaldocagent.ui_state import JOB_STATE
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_CONFIG_DIR = Path("config")
@@ -113,38 +117,282 @@ def save_config_file(config_dir: Path, filename: str, content: str) -> None:
     log_config_usage(config_dir)
 
 
-def connect_ro(base: Path) -> sqlite3.Connection:
-    """Read-only SQLite connection (mode=ro URI), opened and closed by the caller."""
+def query_ro(base: Path, sql: str, params=()) -> list:
+    """Run one read-only query on the base (connection opened and closed here) and return the
+    rows. Raises sqlite3.Error on failure; callers decide how to handle it."""
+    conn = connect_ro(base)
+    try:
+        return conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+
+
+def base_initialized(base: Path) -> bool:
+    """True when the base file exists and already has the schema (document table)."""
     base = Path(base)
-    return sqlite3.connect(f"file:{base}?mode=ro", uri=True)
+    if not base.is_file():
+        return False
+    try:
+        return query_ro(base, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'document'") != []
+    except sqlite3.Error:
+        return False
+
+
+def tree_loaded(base: Path) -> bool:
+    """True when the base already contains at least one category."""
+    base = Path(base)
+    if not base.is_file():
+        return False
+    try:
+        return query_ro(base, "SELECT COUNT(*) FROM category")[0][0] > 0
+    except sqlite3.Error:
+        return False
+
+
+def active_category_labels(base: Path) -> list[str]:
+    """Active category labels of the base, sorted (options for the UI pickers)."""
+    base = Path(base)
+    if not base.is_file():
+        return []
+    try:
+        return [r[0] for r in query_ro(base, "SELECT label FROM category WHERE active = 1 ORDER BY label")]
+    except sqlite3.Error:
+        return []
+
+
+def document_options(base: Path) -> list[tuple[int, str]]:
+    """Documents of the base as (doc_id, display label) for the forget picker.
+
+    Display label: "doc_id — dc_title (current category)"."""
+    base = Path(base)
+    if not base.is_file():
+        return []
+    try:
+        rows = query_ro(
+            base,
+            """
+            SELECT d.doc_id, d.dc_title, c.label FROM document d
+            LEFT JOIN document_category dc ON dc.doc_id = d.doc_id AND dc.valid_to IS NULL
+            LEFT JOIN category c ON c.category_id = dc.category_id
+            ORDER BY d.doc_id
+            """,
+        )
+        return [(r[0], f"{r[0]} — {r[1] or '(no title)'} ({r[2] or 'uncategorized'})") for r in rows]
+    except sqlite3.Error:
+        return []
+
+
+def category_tree(base: Path) -> list[dict]:
+    """Active categories of the base as a nested tree: [{id, label, count, children: [...]}],
+    sorted by label at each level. count = documents at the current classification
+    (document_category.valid_to IS NULL), CUMULATIVE over the descendants (node + children),
+    so a parent shows the total of its branch. A node whose parent is inactive becomes a root.
+    Missing/unreadable base -> []."""
+    base = Path(base)
+    if not base.is_file():
+        return []
+    try:
+        rows = query_ro(
+            base,
+            """
+            SELECT c.category_id, c.parent_id, c.label,
+                   (SELECT COUNT(*) FROM document_category dc
+                    WHERE dc.category_id = c.category_id AND dc.valid_to IS NULL) AS n
+            FROM category c WHERE c.active = 1 ORDER BY c.label
+            """,
+        )
+    except sqlite3.Error:
+        return []
+    nodes = {r[0]: {"id": r[0], "label": r[2], "count": r[3], "children": []} for r in rows}
+    roots = []
+    for r in rows:
+        if r[1] is None or r[1] not in nodes:
+            roots.append(nodes[r[0]])
+        else:
+            nodes[r[1]]["children"].append(nodes[r[0]])
+
+    def aggregate(node: dict) -> None:
+        """Make the node count cumulative: direct count + sum of the children counts."""
+        for child in node["children"]:
+            aggregate(child)
+        node["count"] += sum(c["count"] for c in node["children"])
+
+    for root in roots:
+        aggregate(root)
+    return roots
+
+
+def documents_in_category(base: Path, category_id: int) -> list[tuple[int, str]]:
+    """Documents currently classified in the category (valid_to IS NULL) as (doc_id, title),
+    ordered by doc_id. Missing/unreadable base -> []."""
+    base = Path(base)
+    if not base.is_file():
+        return []
+    try:
+        rows = query_ro(
+            base,
+            """
+            SELECT d.doc_id, d.dc_title FROM document d
+            JOIN document_category dc ON dc.doc_id = d.doc_id AND dc.valid_to IS NULL
+            WHERE dc.category_id = ?
+            ORDER BY d.doc_id
+            """,
+            (category_id,),
+        )
+        return [(r[0], r[1] or "(no title)") for r in rows]
+    except sqlite3.Error:
+        return []
+
+
+def with_blank_option(options) -> list:
+    """Prepend an explicit empty choice ("") so a picker can be set back to blank and STAY
+    blank (a selectbox with index=None/placeholder does not keep a cleared state stable:
+    clearing reverts to the previous value). "" is falsy, so existing truthiness guards hold."""
+    return [""] + list(options)
+
+
+def consume_chat_question(state, question, job_status) -> bool:
+    """Decide whether a chat_input submission must be consumed (pure, testable with any
+    mutable mapping). A submitted value is re-delivered on the rerun triggered in the same run
+    (st.rerun() in _wait_thread), so a consumed marker makes the consumption idempotent; the
+    marker is cleared as soon as an empty question is seen again. A running job also blocks."""
+    if not question:
+        state.pop("chat_consumed", None)
+        return False
+    if state.get("chat_consumed") or job_status == "running":
+        return False
+    state["chat_consumed"] = True
+    return True
+
+
+def chat_new_messages(full_history: list, prefix_ids: set, question: str) -> list:
+    """Messages added by ask() beyond the pre-call history, by object identity (robust to the
+    system-prompt insert at index 0 that ask() performs on a fresh history, which shifts
+    index-based slices). The system message and the user echo of the submitted question are
+    excluded: the session history already contains the question (displayed on submit)."""
+    return [
+        m
+        for m in full_history
+        if id(m) not in prefix_ids
+        and m.get("role") != "system"
+        and not (m.get("role") == "user" and m.get("content") == question)
+    ]
+
+
+def visible_messages(history: list) -> list[dict]:
+    """Chat messages to display: user/assistant roles with non-empty content. Assistant messages
+    carrying only tool_calls (content None/empty) and tool results are hidden (no empty bubbles)."""
+    return [m for m in history if m.get("role") in ("user", "assistant") and m.get("content")]
+
+
+def has_query_history(history_path: Path) -> bool:
+    """True when the persisted query history file exists and is non-empty."""
+    history_path = Path(history_path)
+    if not history_path.is_file():
+        return False
+    try:
+        return bool(json.loads(history_path.read_text(encoding="utf-8")))
+    except (ValueError, OSError):
+        return False
+
+
+def load_category_tree(config_dir: Path, base: Path) -> int:
+    """Load the classification seed into the base; returns the number of categories loaded."""
+    from personaldocagent.classification import load_tree
+    from personaldocagent.db.connection import connect
+
+    conn = connect(base)
+    try:
+        return load_tree(conn, Path(config_dir) / "classification.yaml")
+    finally:
+        conn.close()
+
+
+def reset_context_memory() -> None:
+    """Delete the persisted query memory files (history + usage sidecar, T7.4 reset-query)."""
+    from personaldocagent.interrogation import agent as query_agent
+
+    for p in (query_agent.DEFAULT_HISTORY_PATH, query_agent.DEFAULT_USAGE_PATH):
+        if p.is_file():
+            p.unlink()
+
+
+def resolve_dialog_choice(state, flag: str) -> str:
+    """Resolve the outcome of a confirmation dialog (pure, testable with any mutable mapping).
+
+    While state["confirm"] == flag the dialog is open and no choice is pending (""). Once a
+    dialog button has stored the choice under a per-flag key and cleared the flag, returns
+    "confirm"/"cancel" exactly once, then "" again. The key is per-flag so that the first
+    _confirm_dialog call of the script never consumes another dialog's pending choice."""
+    if state.get("confirm") == flag:
+        return ""
+    return state.pop(f"dialog_choice_{flag}", "")
+
+
+def _confirm_dialog(st, flag: str, title: str, body: str) -> str:
+    """Render a modal confirm dialog while st.session_state["confirm"] == flag.
+
+    st.dialog is a fragment: clicking a button reruns only the dialog function, not the full
+    script, so the choice is stored in session state and st.rerun() forces a full rerun;
+    the outcome is then read back via resolve_dialog_choice on that rerun."""
+    if st.session_state.get("confirm") == flag:
+
+        @st.dialog(title)
+        def _dialog():
+            """Dialog fragment: Confirm/Cancel store the choice per flag and force a full rerun."""
+            st.write(body)
+            c1, c2 = st.columns(2)
+            if c1.button("Confirm", width=250):
+                st.session_state[f"dialog_choice_{flag}"] = "confirm"
+                st.session_state.pop("confirm", None)
+                st.rerun()
+            if c2.button("Cancel", width=250):
+                st.session_state[f"dialog_choice_{flag}"] = "cancel"
+                st.session_state.pop("confirm", None)
+                st.rerun()
+
+        _dialog()
+    return resolve_dialog_choice(st.session_state, flag)
 
 
 def run_in_thread(state_key: str, fn) -> None:
-    """Run fn() in a background thread; result/error land in st.session_state[state_key]."""
-    st.session_state[state_key] = {"status": "running", "result": None, "error": None}
+    """Run fn() in a background thread; result/error land in JOB_STATE[state_key] (imported module: survives Streamlit reruns).
+
+    Plain dict, not st.session_state: the worker thread must never touch Streamlit APIs
+    (st is imported inside main(), and session state is main-thread only)."""
+    JOB_STATE[state_key] = {"status": "running", "result": None, "error": None, "start": time.time()}
 
     def target():
+        """Worker thread body: run fn() and store its result/error in JOB_STATE (never touches st)."""
         try:
-            st.session_state[state_key]["result"] = fn()
+            JOB_STATE[state_key]["result"] = fn()
         except Exception as exc:  # noqa: BLE001 - surfaced via st.error in the UI
-            st.session_state[state_key]["error"] = str(exc)
+            JOB_STATE[state_key]["error"] = str(exc)
         finally:
-            st.session_state[state_key]["status"] = "done"
+            JOB_STATE[state_key]["status"] = "done"
 
     threading.Thread(target=target, daemon=True).start()
 
 
-def _wait_thread(state_key: str, label: str):
-    """Poll a background thread with an animated progress bar; returns (result, error)."""
-    bar = st.progress(0, text=label)
-    tick = 0
-    while st.session_state[state_key]["status"] == "running":
-        tick = (tick + 7) % 100
-        bar.progress(tick, text=label)
+def _wait_thread(st, state_key: str, label: str):
+    """Poll a background job on every script rerun (main thread only, NOT inside the button
+    branch: st.rerun() restarts the script from the top, where the button is no longer pressed).
+
+    Returns (None, None) when no job was started; while the job runs, shows an inline st.status
+    widget with the elapsed time (indeterminate, no computed percentage) and reruns; once done,
+    shows a final complete/error status and returns (result, error)."""
+    state = JOB_STATE.get(state_key)
+    if state is None:
+        return None, None
+    elapsed = int(time.time() - state["start"])
+    if state["status"] == "running":
+        st.status(f"{label} running... ({elapsed} s)", state="running")
         time.sleep(0.2)
         st.rerun()
-    bar.progress(100, text=label)
-    state = st.session_state[state_key]
+    if state["error"] is not None:
+        st.status(f"{label} failed ({elapsed} s)", state="error")
+    else:
+        st.status(f"{label} done ({elapsed} s)", state="complete")
     return state["result"], state["error"]
 
 
@@ -160,23 +408,32 @@ def main() -> None:
     """Streamlit UI entry point (run via: personaldocagent ui)."""
     import streamlit as st
 
-    from personaldocagent.classification import load_tree
     from personaldocagent.config import load_config
     from personaldocagent.db.connection import connect, init_db
     from personaldocagent.interrogation import agent as query_agent
     from personaldocagent.interrogation.tools import forget_document
     from personaldocagent.pipeline import analyze_base, quality_report, review_base, run
 
-    st.set_page_config(page_title="personalDocAgent", layout="wide")
-    st.title("personalDocAgent")
+    st.set_page_config(page_title="Personal Document Agent", layout="wide")
+    st.title("Personal Document Agent")
 
     with st.sidebar:
-        st.header("Parametres")
-        config_text = st.text_input("Config", value=str(DEFAULT_CONFIG_DIR))
-        base_text = st.text_input("Base", value=str(DEFAULT_BASE))
+        st.header("Parameters")
+        config_text = st.text_input(
+            "Application Configuration File",
+            value=str(DEFAULT_CONFIG_DIR),
+            help="Enter the Application Configuration File and press Enter to apply",
+        )
+        base_text = st.text_input(
+            "Application Database",
+            value=str(DEFAULT_BASE),
+            help="Enter the Application Database and press Enter to apply",
+        )
         pinned = os.environ.get("PERSONALDOCAGENT_CONFIG")
         if pinned:
-            st.warning(f"Config épinglée par {pinned} (PERSONALDOCAGENT_CONFIG)")
+            st.warning(f"PERSONALDOCAGENT_CONFIG environment variable set to: {pinned}")
+        else:
+            st.info("PERSONALDOCAGENT_CONFIG environment variable not set")
 
     try:
         config_dir, base = _resolve_paths(config_text, base_text)
@@ -184,50 +441,90 @@ def main() -> None:
         st.error(str(exc))
         st.stop()
 
-    tab_admin, tab_ops, tab_query = st.tabs(["Base & config", "Operations", "Interrogation"])
+    tab_admin, tab_ops, tab_query, tab_queries, tab_tree = st.tabs(
+        ["Administration", "Operations", "Conversation", "Querying", "Category Tree"]
+    )
 
     with tab_admin:
-        st.subheader("Base")
-        if st.button("init-db"):
+        st.subheader("Database")
+        if st.button("Initialize the Application Database", width=250):
+            if base_initialized(base):
+                st.session_state["confirm"] = "init-db"
+            else:
+                init_db(base)
+                st.success(f"Database initialized: {base}")
+        choice = _confirm_dialog(
+            st, "init-db", "Database already initialized",
+            "The application database is already initialized. Re-initialize it? Existing data is kept.",
+        )
+        if choice == "confirm":
             init_db(base)
-            st.success(f"Base initialisée : {base}")
-        if st.button("load-tree"):
-            conn = connect(base)
-            try:
-                n = load_tree(conn, config_dir / "classification.yaml")
-            finally:
-                conn.close()
-            st.success(f"{n} catégories chargées")
+            st.success(f"Database initialized: {base}")
+
+        if st.button("Reset Context Memory", width=250):
+            st.session_state["confirm"] = "reset-query"
+        choice = _confirm_dialog(
+            st, "reset-query", "Reset conversation memory",
+            "Delete the persisted conversation memory (query history)?",
+        )
+        if choice == "confirm":
+            reset_context_memory()
+            st.session_state.pop("chat_history", None)
+            st.success("Conversation memory cleared.")
+
+        if st.button("Load the Application's Category Tree", width=250):
+            if tree_loaded(base):
+                st.session_state["confirm"] = "load-tree"
+            else:
+                n = load_category_tree(config_dir, base)
+                st.success(f"{n} categories loaded")
+        choice = _confirm_dialog(
+            st, "load-tree", "Category tree already loaded",
+            "A category tree is already loaded. Reload it? Existing categories are kept (idempotent).",
+        )
+        if choice == "confirm":
+            n = load_category_tree(config_dir, base)
+            st.success(f"{n} categories loaded")
+
+        st.divider()
         st.subheader("Configuration")
         files = editable_config_files(config_dir)
         if not files:
-            st.info("Aucun fichier de configuration éditable trouvé.")
-        selected = st.selectbox("Fichier", files) if files else None
+            st.info("No editable configuration file found.")
+        selected = (
+            st.selectbox("Configuration File", files, help="Select the configuration file to edit")
+            if files
+            else None
+        )
         if selected:
             content = (config_dir / selected).read_text(encoding="utf-8")
             edited = st.text_area(selected, value=content, height=400)
-            if st.button("Enregistrer"):
+            if st.button("Save File", width=250, help="Validate then save the file (atomic write)"):
                 try:
                     save_config_file(config_dir, selected, edited)
                 except (ValueError, OSError) as exc:
-                    st.error(f"Enregistrement refusé : {exc}")
+                    st.error(f"Save refused: {exc}")
                 else:
-                    st.success(f"{selected} enregistré et journalisé.")
+                    st.success(f"{selected} saved and logged.")
                     if selected == "classification.yaml":
-                        conn = connect(base)
-                        try:
-                            n = load_tree(conn, config_dir / "classification.yaml")
-                        finally:
-                            conn.close()
-                        st.info(f"Arbre rechargé : {n} catégories.")
+                        n = load_category_tree(config_dir, base)
+                        st.info(f"Category tree reloaded: {n} categories.")
 
     with tab_ops:
         st.subheader("Pipeline")
-        do_analyze = st.checkbox("Inclure l'analyse (--analyze)")
-        if st.button("Lancer pipeline"):
-            key = "pipeline"
+        do_analyze = st.checkbox(
+            "Include analysis (--analyze)",
+            help="Also run the analysis step (pipeline --analyze) after acquisition",
+        )
+        key = "pipeline"
+        if st.button(
+            "Launch Pipeline",
+            width=250,
+            help="Run acquisition + persistence (and the analysis step if the checkbox is ticked)",
+        ) and JOB_STATE.get(key, {}).get("status") != "running":
 
             def job():
+                """Pipeline job body: acquisition + persistence (+ analysis when ticked)."""
                 results = run(config_dir, base)
                 out = {
                     "acquis": len(results),
@@ -245,34 +542,61 @@ def main() -> None:
                 return out
 
             run_in_thread(key, job)
-            result, error = _wait_thread(key, "Pipeline en cours...")
-            if error:
-                st.error(error)
-            else:
-                cols = st.columns(4)
-                cols[0].metric("Acquis", result["acquis"])
-                cols[1].metric("Écrits", result["written"])
-                cols[2].metric("Doublons", result["duplicates"])
-                if do_analyze:
-                    cols[3].metric("Analysés", result.get("analyzed", 0))
-                    q = result.get("quality", {})
-                    st.write(f"Issuers en attente : {q.get('pending_issuers', 0)} — confiance < seuil : {q.get('low_confidence', 0)}")
+        result, error = _wait_thread(st, key, "Pipeline")
+        if error is not None:
+            st.error(error)
+        elif result is not None:
+            cols = st.columns(4)
+            cols[0].metric("Acquired", result["acquis"])
+            cols[1].metric("Written", result["written"])
+            cols[2].metric("Duplicates", result["duplicates"])
+            if do_analyze:
+                cols[3].metric("Analyzed", result.get("analyzed", 0))
+                q = result.get("quality", {})
+                st.write(f"Pending issuers: {q.get('pending_issuers', 0)} — low confidence: {q.get('low_confidence', 0)}")
 
-        st.subheader("Review (reprise ciblée)")
-        if st.button("Lancer review"):
-            key = "review"
+        st.divider()
+        st.subheader("Review")
+        key = "review"
+        if st.button(
+            "Launch Review",
+            width=250,
+            help="Re-analyze only the documents flagged for review (low confidence or pending issuer)",
+        ) and JOB_STATE.get(key, {}).get("status") != "running":
             run_in_thread(key, lambda: review_base(config_dir, base))
-            result, error = _wait_thread(key, "Review en cours...")
-            if error:
-                st.error(error)
-            else:
-                st.write(f"Retraités : {result['reviewed']} — encore en attente : {result['still_pending']} — échoués : {result['failed']}")
+        result, error = _wait_thread(st, key, "Review")
+        if error is not None:
+            st.error(error)
+        elif result is not None:
+            st.write(f"Re-analyzed: {result['reviewed']} — still pending: {result['still_pending']} — failed: {result['failed']}")
+
+        st.divider()
 
         st.subheader("Reclassify")
-        from_label = st.text_input("Depuis (label)")
-        to_label = st.text_input("Vers (label)")
-        deactivate = st.checkbox("Désactiver la source")
-        if st.button("Reclasser"):
+        labels = active_category_labels(base)
+        from_label = (
+            st.selectbox("From", with_blank_option(labels), index=0, help="Source category (type to filter)")
+            if labels
+            else None
+        )
+        to_label = (
+            st.selectbox("To", with_blank_option(labels), index=0, help="Target category (type to filter)")
+            if labels
+            else None
+        )
+        deactivate = st.checkbox(
+            "Deactivate Original Category",
+            help="Mark the source category inactive after moving its documents",
+        )
+        if (
+            st.button(
+                "Launch Reclassification",
+                width=250,
+                help="Move all documents of the source category to the target category",
+            )
+            and from_label
+            and to_label
+        ):
             from personaldocagent.classification import reclassify, resolve_category
 
             conn = connect(base)
@@ -283,77 +607,140 @@ def main() -> None:
             except ValueError as exc:
                 st.error(str(exc))
             else:
-                st.success(f"{report['moved']} document(s) de '{from_l}' vers '{to_l}'")
+                st.success(f"{report['moved']} document(s) moved from '{from_l}' to '{to_l}'")
             finally:
                 conn.close()
 
-        st.subheader("Forget / reset-query")
-        doc_id = st.number_input("doc_id à oublier", min_value=1, step=1)
-        if st.button("Forget"):
+        st.divider()
+
+        st.subheader("Forget Document")
+        options = document_options(base)
+        label_to_id = {label: doc_id for doc_id, label in options}
+        choice = (
+            st.selectbox(
+                "Document to forget",
+                with_blank_option(list(label_to_id)),
+                index=0,
+                help="Documents of the application database (type to filter)",
+            )
+            if options
+            else None
+        )
+        if st.button(
+            "Forget Document",
+            width=250,
+            help="Purge the document from the database and exclude its source file from future indexing",
+        ) and choice:
+            st.session_state["confirm"] = "forget"
+        dialog_choice = _confirm_dialog(
+            st,
+            "forget",
+            "Forget document?",
+            f"Purge '{choice}' from the database and exclude its source file from future indexing?"
+            " The physical file is never touched.",
+        )
+        if dialog_choice == "confirm" and choice:
             conn = connect(base)
             try:
-                report = forget_document(conn, int(doc_id), config_dir)
+                report = forget_document(conn, label_to_id[choice], config_dir)
             except ValueError as exc:
                 st.error(str(exc))
             else:
-                st.success(f"Document {report['doc_id']} oublié ; source exclue : {report['source_file']}")
+                st.success(f"Document {report['doc_id']} forgotten; source excluded: {report['source_file']}")
             finally:
                 conn.close()
-        if st.button("reset-query"):
-            for p in (query_agent.DEFAULT_HISTORY_PATH, query_agent.DEFAULT_USAGE_PATH):
-                if p.is_file():
-                    p.unlink()
-            st.session_state.pop("chat_history", None)
-            st.success("Mémoire de conversation vidée.")
 
     with tab_query:
-        st.subheader("Chat")
+        st.markdown(
+            '<style>div[data-testid="stChatInput"]{position:sticky;bottom:0;'
+            "background:var(--background-color);padding:0.5rem 0;z-index:10;}</style>",
+            unsafe_allow_html=True,
+        )
         if "chat_history" not in st.session_state:
-            st.session_state["chat_history"] = query_agent.load_history(query_agent.DEFAULT_HISTORY_PATH)
-        history = st.session_state["chat_history"]
-        for m in history:
-            if m.get("role") in ("user", "assistant"):
-                with st.chat_message(m["role"]):
-                    st.markdown(m.get("content") or "")
-        if not history:
-            st.container(border=True).markdown("*Posez vos questions à l'agent.*")
-        question = st.chat_input("Votre question")
-        if question:
+            st.session_state["chat_history"] = []
+        session_history = st.session_state["chat_history"]
+        for m in visible_messages(session_history):
+            with st.chat_message(m["role"]):
+                st.markdown(m["content"])
+        question = st.chat_input("What would you like to do or know?")
+        if consume_chat_question(st.session_state, question, JOB_STATE.get("chat", {}).get("status")):
+            session_history.append({"role": "user", "content": question})
             agents = load_config(config_dir).agents
-            conn = connect(base)
-            try:
-                answer = query_agent.ask(
-                    question, history=history, conn=conn, agents=agents, config_dir=config_dir
-                )
-            except Exception as exc:  # noqa: BLE001 - surfaced via st.error
-                st.error(str(exc))
-            else:
-                with st.chat_message("user"):
-                    st.markdown(question)
-                with st.chat_message("assistant"):
-                    st.markdown(answer)
-                query_agent.save_history(query_agent.DEFAULT_HISTORY_PATH, history)
-            finally:
-                conn.close()
+            snapshot = list(session_history)
 
-        st.subheader("Requêtes SQL prédéfinies")
+            def chat_job():
+                """Chat job body: ask the agent on disk history + session snapshot, persist, return the new messages."""
+                conn = connect(base)
+                try:
+                    full_history = query_agent.load_history(query_agent.DEFAULT_HISTORY_PATH) + snapshot
+                    prefix_ids = {id(m) for m in full_history}
+                    answer = query_agent.ask(
+                        question, history=full_history, conn=conn, agents=agents, config_dir=config_dir
+                    )
+                    query_agent.save_history(query_agent.DEFAULT_HISTORY_PATH, full_history)
+                    return {"answer": answer, "new_messages": chat_new_messages(full_history, prefix_ids, question)}
+                finally:
+                    conn.close()
+
+            run_in_thread("chat", chat_job)
+        chat_result, chat_error = _wait_thread(st, "chat", "Agent")
+        if chat_error is not None:
+            JOB_STATE.pop("chat", None)
+            st.error(chat_error)
+        elif chat_result is not None:
+            session_history.extend(chat_result["new_messages"])
+            JOB_STATE.pop("chat", None)
+            st.rerun()
+
+    with tab_queries:
+        st.subheader("Predefined Queries")
         try:
             queries = load_predefined_queries(config_dir)
         except ValueError as exc:
             st.error(str(exc))
         else:
-            choice = st.selectbox("Requête", [q["name"] for q in queries])
+            choice = st.selectbox(
+                "Query", [q["name"] for q in queries], label_visibility="collapsed"
+            )
             selected = next(q for q in queries if q["name"] == choice)
             conn = connect_ro(base)
             try:
-                rows = conn.execute(selected["sql"]).fetchall()
-                col_names = [d[0] for d in conn.execute(selected["sql"]).description]
+                cursor = conn.execute(selected["sql"])
+                rows = cursor.fetchall()
+                col_names = [d[0] for d in cursor.description]
             finally:
                 conn.close()
-            import pandas as pd
-
             df = pd.DataFrame(rows, columns=selected["columns"] if len(selected["columns"]) == len(col_names) else col_names)
-            st.dataframe(df, use_container_width=True)
+            st.dataframe(df, width="stretch", hide_index=True)
+
+    with tab_tree:
+        st.markdown(
+            '<style>div[data-testid="stExpander"] details, div[data-testid="stExpander"] summary'
+            "{border:none !important;box-shadow:none !important;outline:none !important;}</style>",
+            unsafe_allow_html=True,
+        )
+        st.subheader("Category Tree")
+        tree = category_tree(base)
+        if not tree:
+            st.info("No active category. Initialize the database and load the category tree first.")
+        else:
+
+            def render_nodes(nodes) -> None:
+                """Render the category tree as nested expanders; leaves list their documents."""
+                for node in nodes:
+                    label = f"{node['label']} ({node['count']})"
+                    with st.expander(label):
+                        if node["children"]:
+                            render_nodes(node["children"])
+                        else:
+                            docs = documents_in_category(base, node["id"])
+                            if docs:
+                                for doc_id, title in docs:
+                                    st.write(f"{doc_id} — {title}")
+                            else:
+                                st.write("No document in this category.")
+
+            render_nodes(tree)
 
 
 if __name__ == "__main__":

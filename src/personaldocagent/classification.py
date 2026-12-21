@@ -8,12 +8,15 @@
 # -------------------------------------------------------------------
 """Classification tree: YAML seed loading, flat export, mass reclassification (T8.2)."""
 
+import difflib
 import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
+
+from .journal import log_command
 
 
 def load_tree(conn: sqlite3.Connection, seed: Path) -> int:
@@ -96,7 +99,17 @@ def resolve_category(conn: sqlite3.Connection, label: str) -> tuple[int, str]:
         if _normalize_label(row["label"]) == needle
     ]
     if not matches:
-        raise ValueError(f"Unknown category label: {label!r}")
+        active = [
+            row["label"]
+            for row in conn.execute("SELECT label FROM category WHERE active = 1").fetchall()
+        ]
+        by_norm = {_normalize_label(l): l for l in active}
+        close = difflib.get_close_matches(needle, list(by_norm), n=3, cutoff=0.6)
+        if close:
+            hint = f"; did you mean: {', '.join(by_norm[c] for c in close)}?"
+        else:
+            hint = f" ({len(active)} active categories)"
+        raise ValueError(f"Unknown category label: {label!r}{hint}")
     if len(matches) > 1:
         raise ValueError(f"Ambiguous category label: {label!r} matches {len(matches)} categories")
     return matches[0]
@@ -161,4 +174,5 @@ def reclassify(
         )
         deactivated = True
     conn.commit()
+    log_command(f"reclassify done | from={from_id} to={to_id} moved={moved} deactivated={deactivated}")
     return {"from": from_id, "to": to_id, "moved": moved, "deactivated": deactivated}

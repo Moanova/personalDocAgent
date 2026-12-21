@@ -9,12 +9,11 @@
 """Agent-driven step 2: content analysis via a Mistral completion (strict JSON output)."""
 
 import json
-import os
 import re
 import sqlite3
 from datetime import date
-from functools import lru_cache
 
+from .clients import mistral_client as _client
 from .config import AgentsConfig, AnalysisPolicy, DocumentFieldsConfig
 from .contracts import AnalysisRecord
 from .prompts.analysis import SYSTEM_PROMPT, build_user_prompt
@@ -25,17 +24,6 @@ _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _ISO_LANG = re.compile(r"^[a-z]{2}$")
 _MAX_IDENTIFIER_LEN = 64
 _MAX_AGENTS = 5
-
-
-@lru_cache(maxsize=None)
-def _client(api_key_env: str):
-    """Build the Mistral client lazily from the given environment variable (memoized per variable name)."""
-    from mistralai.client import Mistral
-
-    api_key = os.environ.get(api_key_env)
-    if not api_key:
-        raise RuntimeError(f"{api_key_env} is not set: cannot call the Mistral API")
-    return Mistral(api_key=api_key)
 
 
 def category_ids_from_export(categories: str) -> set[int]:

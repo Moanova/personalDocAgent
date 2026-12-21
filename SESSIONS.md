@@ -904,3 +904,318 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Implémentation T7.6 (sur feu vert) ou T7.4 ; revue kanban ; push/PR sur instruction explicite.
+
+---
+
+## 2026-12-17 — Séance 50 : T7.4, T7.6 et T9.1 implémentées + PR #1 dev→main mergée
+
+### Actions réalisées
+- **T7.4 (mémoire de contexte agent query)** : conception actée point par point (S1–S5, fiche `docs/tasks/T7.4_memoire_contexte.md`) — double seuil en OU (25 blocs OU 64 000 tokens via sidecar `data/query_usage.json`), compaction au début de chaque `ask()` en résumé cumulé unique (message `assistant` marqué en position 1), 5 derniers blocs verbatim, prompt de résumé thématique versionné (`prompts/query.py`), commande `reset-query` dédiée, tout paramétrable dans `agents.yaml`. Implémentée + TU-77 à TU-88 + TI-13 (166 tests). Commit `fcead61`, push `dev`.
+- **T7.6 (oubli d'un document)** : points 1–6 actés (fiche `docs/tasks/T7.6_oubli_document.md`) — cœur `forget_document()` dans `interrogation/tools.py`, CLI `forget --doc-id` (ValueError → exit 1 propre), 5ᵉ outil agent avec garde `\bN\b` dans un message `user`, audit `data/forget.log`, contrat `conception.md` §7 mis à jour (5 outils) + addendum §8. Implémentée + TU-89 à TU-95 + TI-14 (173 tests). Commit `fb05d00`, push `dev`.
+- **T9.1 (UI Streamlit locale)** : conception 8 points actés (fiche `docs/tasks/T9.1_ui_streamlit.md`) — `app.py` (sidebar config/base, 3 onglets Base & config / Opérations / Interrogation), édition config validée + écriture atomique, pipeline/analyse/review en thread + progression, chat natif avec historique persisté, SQL prédéfinies configurables (`config/predefined_queries.json`, défaut non éditable, fallback disque, SELECT-only, `mode=ro`), commande CLI `ui` encapsulant `streamlit run app.py --server.address 127.0.0.1` (valeur unique). Implémentée + TU-96 à TU-101 (179 tests). Commit `fb941d9`, push `dev`.
+- **Fix CI** : la PR #1 a échoué en CI (`test_pipeline_persists_analysis_and_reports_quality`, `assert 'b' == 'a'`) — cause racine : `iter_allowed_files` parcourait le répertoire dans l'ordre du système de fichiers (non déterministe), donc l'ordre d'ingestion/doc_id dépendait de la plateforme. Fix : parcours trié (`perimeter.py` v0.4.0) + TU-102. 180 tests, commit `01b97e7`, push `dev`. CI de la PR #1 repassée au vert.
+- **PR #1 « PR ::: Project CLI » (dev → main)** : créée par l'utilisateur, CI verte après le fix, **mergée par l'utilisateur** (122 fichiers).
+
+### Décisions clés
+- T7.4 : résumé cumulé unique (pas de tranches empilées — croissance du contexte), déclenchement par taille d'historique totale (hérité + session), dérive sémantique du re-résumage acceptée, résumé thématique sans identifiants.
+- T7.6 : cœur dans `tools.py` comme les autres outils ; séparation CLI admin (`forget`) / utilisateur (`query`) ; registre des oublis = `exclusions:` de `perimeter_access.yaml` + audit `forget.log` (rien en base, choix D2).
+- T9.1 : 3 onglets, `personaldocagent ui` seule façon de lancer l'UI (127.0.0.1 uniquement), requêtes SQL en fichier de config (défaut non éditable en UI, fallback disque), écriture atomique des configs.
+- Langue de réponse query déjà paramétrée (`agents.yaml` `query_answer_language`) — confirmé, aucune action.
+
+### Validation
+- `uv lock --check` OK, `uv sync --locked` OK, `compileall` OK, `pyflakes src` clean, **180 tests passent**. CI PR #1 : success.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Retours de test de l'UI (T9.1, `personaldocagent ui`) ; validation utilisateur des tâches en « En revue » (T7.4, T7.6, T9.1 → « Terminé »).
+
+---
+
+## 2026-12-18 — Séance 51 : retours de test UI (T9.1) enregistrés dans une nouvelle tâche T9.2 (validation)
+
+### Actions réalisées
+- **Tâche T9.2 créée dans le kanban** (`docs/projet/kanban.md`, EPIC E9) : « Retours de test de l'UI Streamlit (améliorations d'UI + correctifs d'exécution) », colonne « À faire », dépendance T9.1 ; description ajoutée dans « Description des tâches ».
+- **Retours de test enregistrés en détail** dans la fiche `docs/tasks/T9.2_retours_test_ui.md` : A. UI (sidebar, volet Administration ex « Base & config », volet Operations, volet Conversation ex « Interrogation », nouveau volet « Querying »), B. traduction en anglais des requêtes prédéfinies (2 fichiers JSON), C. exécution (warning `use_container_width`, `NameError: st` dans `run_in_thread` pour pipeline et review, erreur `reclassify` sur catégorie inconnue) + questions ouvertes listées.
+- **Correctif C.2.1/C.2.2 implémenté** (feu vert utilisateur) : cause racine = `import streamlit as st` local à `main()` (`app.py:161`), `st` invisible de `run_in_thread` → `NameError` avant le démarrage du thread. Fix dans `app.py` : état des jobs dans un dict module `_JOB_STATE` (le thread n'accède plus à `st.session_state`), `_wait_thread(st, key, label)` reçoit `st` en paramètre (thread principal), TU-103 (`tests/unit/test_app.py` + `tests/plan_tests.md`). Kanban T9.2 → « En cours ». Vérifications : `py_compile` OK, `pyflakes src app.py` clean, **181 tests passent**. Commit + push `dev` (instruction explicite).
+
+### Décisions clés
+- Question utilisateur « arrêt propre d'une exécution Streamlit » : réponse actée — **Ctrl+C dans le terminal est le fonctionnement standard** pour arrêter `streamlit run` ; il n'existe pas de bouton/commande d'arrêt du serveur dans l'UI (`st.stop()` ne fait qu'interrompre la réexécution courante du script, pas le serveur).
+- Question « message affiché si `PERSONALDOCAGENT_CONFIG` non renseignée » : constaté dans `app.py:177-179` — **aucun message** n'est affiché dans ce cas (le `st.warning` n'apparaît que si la variable est définie).
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+- **Retours v2 reçus et enregistrés** dans la fiche T9.2 (remplace la v1) : suppression des champs d'information à gauche des boutons (remplacés par des fenêtres de confirmation pour init-db/reset-query/load-tree), de la contrainte de position de la case « Inclure l'analyse » et de la question succès/échec de A.2.1.2.
+- **Retest utilisateur du fix C.2.1/C.2.2 confirmé** (plus d'exception) + nouveau point C.3 : barre de progression qui disparaît en 1-2 s et demande de journalisation des sorties de commandes. Cause racine de la barre : `st.rerun()` dans `_wait_thread` relance le script depuis le haut, où le bouton n'est plus pressé → plus de polling. **Correctif C.3 implémenté** (feu vert) : polling déplacé hors du bloc bouton (appel à chaque rerun, barre animée via `start` dans `_JOB_STATE`) + `src/personaldocagent/journal.py` (`log_command` → `data/commands.log`, ne lève jamais) câblé dans `run`/`analyze_base`/`review_base`/`reclassify`/`forget_document` (start/done/failed) → CLI et UI produisent le même journal. TU-104 à TU-106 (`tests/unit/test_journal.py`). Vérifications : `py_compile` OK, `pyflakes src app.py` clean, **184 tests passent**. Commit `81e5c70` pushé sur `dev` (instruction explicite).
+- **Retest C.3** : journal OK (CLI + UI), barre toujours disparue en 1-2 s. Cause racine : `_JOB_STATE` était une globale de `app.py`, réinitialisée à chaque rerun Streamlit (namespace `__main__` neuf à chaque passe). **Fix** (feu vert) : état déplacé dans `src/personaldocagent/ui_state.py` (`JOB_STATE`, module importé → mis en cache dans `sys.modules`, persiste entre les reruns) ; TU-107. **185 tests**, `pyflakes` clean. Commit `1a7ec74` pushé sur `dev` (instruction explicite). **Retest utilisateur : comportement confirmé correct.**
+- **Nouveau point UX (séance 51)** : la barre `tick % 100` « repart » en fin de job, suggérant une progression calculée. **Décision (feu vert)** : indicateur indéterminé + temps écoulé. Itération 1 : `st.spinner` (flotte en haut à droite — comportement standard Streamlit, confirmé à l'utilisateur). Itération 2 (feu vert + push autorisé, messages en anglais) : **`st.status` en ligne** à la place de l'ancienne barre (`state="running"` + elapsed → `complete`/`error`), libellés anglais (« Pipeline running... (42 s) » / « Pipeline done (118 s) ») ; TU-108 réécrit. **186 tests**, `pyflakes` clean. Commit `95ad542` pushé sur `dev`. **Retest utilisateur : comportement confirmé conforme.**
+- **C.2.3 (reclassify)** : réponse actée — `resolve_category` ne accepte que les libellés des catégories **actives** de l'arbre (correspondance exacte normalisée ; cible inactive refusée aussi). **Décision (feu vert, option 1)** : comportement conservé (création de catégories uniquement via seed YAML) + message d'erreur enrichi avec suggestions de libellés proches (`difflib.get_close_matches`, « did you mean: ... ») ou nombre de catégories actives ; TU-109. **187 tests**, `pyflakes` clean.
+- **C.1 (warning au lancement)** : cause = `st.dataframe(df, use_container_width=True)` (`app.py:369`, usage unique). **Fix (feu vert + push autorisé)** : `width="stretch"` (Streamlit 1.68) — warning supprimé. **187 tests**, `pyflakes` clean. Commits `5f3eae5` (C.2.3) + `04ca278` (C.1) pushés sur `dev`.
+- **B (requêtes prédéfinies, feu vert)** : `config/predefined_queries.default.json` traduit en anglais (6 requêtes, alias SQL et colonnes) ; `cli.py` « Erreur: » → « Error: » (2x). Note : le fichier utilisateur `config/predefined_queries.json` (copie runtime) doit être supprimé localement pour régénérer la version anglaise. **Scan du français restant** : `app.py` — tous les libellés UI encore en français (seront traités au point A) ; `src/` — plus de message affiché en français, sauf `config.py:74` `dc_rights_default="privé — usage personnel"` (valeur de donnée écrite en base, pas un message — laissée inchangée). **187 tests**, `pyflakes` clean. Commit `42eb96d` pushé sur `dev`.
+- **A.1 (sidebar, feu vert)** : « Parameters », « Application Configuration File » / « Application Database » + infobulles « Enter the ... and press Enter to apply », warning « PERSONALDOCAGENT_CONFIG environment variable set to: ... » et `st.info` « ... not set » quand la variable est absente (avant : aucun message). **187 tests**, `pyflakes` clean.
+- **A.2 (espace central, feu vert)** : titre « Personal Document Agent » (page + affichage) ; lien « Deploy » = élément standard de la toolbar Streamlit, **ignoré** (pas de `toolbarMode=minimal`, la toolbar Stop/Rerun est conservée) ; boutons : `width=250` fixe sur les 8 `st.button` (`width="stretch"` écarté car les onglets sont pleine largeur). **187 tests**, `pyflakes` clean. Commit `e377cb2` local (push sur instruction).
+- **A.2.1/A.2.1.1 (feu vert)** : onglet « Base & config » → « Administration », section « Base » → « Database » ; boutons « Initialize the Application Database », « Reset Context Memory » (déplacé depuis Operations, après init), « Load the Application's Category Tree » — chacun avec **dialogue de confirmation `st.dialog`** si déjà fait (helpers `base_initialized` / `has_query_history` / `tree_loaded`), action directe sinon ; `st.divider()` avant « Configuration » ; messages du volet en anglais ; TU-110. **188 tests**, `pyflakes` clean. Commit local (push sur instruction).
+- **A.2.1.2 (feu vert)** : « Fichier » → « Configuration File » + infobulle « Select the configuration file to edit » ; « Enregistrer » → « Save File » + infobulle. **Réponse spellcheck** : `st.text_area` (Streamlit 1.68) n'a pas de paramètre `spellcheck` → non désactivable côté app, c'est un réglage navigateur. **188 tests**, `pyflakes` clean. Commit `9bcaf1c` local (push sur instruction).
+- **A.2.2.1/A.2.2.2 (feu vert)** : « Include analysis (--analyze) » + infobulle, « Launch Pipeline » + infobulle, section « Review », « Launch Review » + infobulle, `st.divider()` entre sections, métriques et messages en anglais (Acquired/Written/Duplicates/Analyzed). **188 tests**, `pyflakes` clean. Commit `f5f54e2` local (push sur instruction).
+- **A.2.2.3 (feu vert)** : From/To en `st.selectbox` alimentés par les catégories actives (`active_category_labels`, TU-111) — **complétion en tapant via `filter_mode="fuzzy"`** (natif `st.selectbox` 1.68 ; pas de `st.autocomplete` dans cette version) ; « Deactivate Original Category » + infobulle ; « Launch Reclassification » + infobulle ; séparateur ; message anglais. **189 tests**, `pyflakes` clean. Commit `baf1996` local (push sur instruction).
+- **A.2.2.4 (feu vert + push autorisé)** : section « Forget Document » ; selectbox « Document to forget » alimentée par `document_options(base)` (« doc_id — titre (catégorie courante) », complétion fuzzy, TU-112) ; bouton « Forget Document » + **confirmation `st.dialog`** systématique ; messages anglais. La phrase « comment afficher succès/échec » retirée des retours par l'utilisateur (oubli v2). **190 tests**, `pyflakes` clean. Commit `c5ef326` pushé sur `dev`.
+- **A.2.3 (feu vert)** : onglet « Conversation » (sous-titre « Chat » supprimé) ; **`st.chat_input` sorti de l'onglet et placé en fin de `main()`** → épinglé en bas nativement (Streamlit 1.68, pin du corps principal), placeholder « What would you like to do or know? » ; **amnésie d'affichage par exécution** (session `chat_history` vide au démarrage, historique disque conservé comme mémoire agent pour `ask()` — comportement CLI) ; champ vide supprimé. **Investigation lignes vides** : cause = messages `assistant` à `content=None` avec `tool_calls` (tours d'outils) rendus en bulles vides → fix `visible_messages()` (user/assistant à contenu non vide uniquement), TU-113. **191 tests**, `pyflakes` clean. Commit local (push sur instruction).
+- **A.2.4 (feu vert + push autorisé)** : nouvel onglet « Querying » après « Conversation » ; bloc SQL déplacé (« Predefined Queries ») ; étiquette selectbox masquée (`label_visibility="collapsed"`) ; index du tableau masqué (`hide_index=True`) ; pas de `LIMIT` (décision utilisateur — `st.dataframe` rend tout côté navigateur, à paginer si besoin). **191 tests**, `pyflakes` clean. Commits pushés sur `dev` (`27bb0a8`).
+- **Kanban T9.2 → « En revue »** (tous les points A/B/C traités, 191 tests verts) ; validation utilisateur en attente. Commit local (push sur instruction).
+- **Question ouverte (séance 51)** : volet dédié à la hiérarchie des catégories en vue arborescente — options identifiées : `st.expander` imbriqués (natif, repliable), `st.graphviz_chart` (DOT, graphe visuel), HTML/JS custom via `components.html`. Pas de `st.tree`/`st.mermaid` en 1.68.
+
+### Clôture de séance (2026-12-18, séance 51)
+- **T9.2 « En revue »** : tous les retours v2 traités (A.1→A.2.4, B, C.1→C.3) — 191 tests verts, `pyflakes` clean, aucun warning au lancement. 10 commits pushés sur `dev` (`f633150`…`27bb0a8`).
+- **T9.3 créée** (« Category Tree », À faire, dépendance T9.2) : expanders imbriqués + compteurs de documents + liste des documents aux feuilles ; fiche `docs/tasks/T9.3_volet_category_tree.md`.
+- Kanban et fiches à jour ; ce commit est pushé sur `dev`.
+
+### Prochaine séance
+- Validation utilisateur de T9.2 (derniers tests UI) → « Terminé » ; revue des tâches en « En revue » (T7.4, T7.6, T9.1) ; implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite.
+
+### Prochaine séance
+- Retest utilisateur du fix C.2.1/C.2.2 (pipeline/review dans l'UI), puis suite des points T9.2 v2 un par un (A. UI, B. requêtes, C.1/C.2.3 restants) ; validation des tâches en « En revue » (T7.4, T7.6, T9.1) ; PR dev → main sur instruction explicite.
+
+---
+
+## 2026-12-18 — Séance 52 : retours de test UI v3 (T9.2) — 7 correctifs (validation)
+
+### Actions réalisées
+- **Retours v3 (7 points) enregistrés dans la fiche T9.2** et traités dans `app.py` :
+  1. `st.chat_input` déplacé **dans l'onglet « Conversation » uniquement** (n'apparaît plus dans tous les volets ; le pin natif bas-de-page n'est possible que hors onglet — compromis acté : saisie uniquement dans l'onglet).
+  2. & 4. **Confirm/Cancel inopérants des dialogues** (init-db, load-tree) : cause racine confirmée dans la doc Streamlit 1.68 — `st.dialog` hérite de `st.fragment`, un clic ne relance que le fragment. Fix : clic → `st.session_state["dialog_choice"]` + levée du flag + `st.rerun()` (rerun complet) ; lecture du choix via helper pur `resolve_dialog_choice` (**TU-114**, `tests/plan_tests.md`). S'applique à tous les dialogues (init-db, reset-query, load-tree, forget).
+  3. **Confirmation « Reset Context Memory »** : elle était implémentée mais conditionnelle (historique non vide) — passée en **confirmation systématique** (action destructive), comme « Forget Document ».
+  5. & 6. Selectbox **From/To** (Reclassify) et **Document to forget** initialisées à vide (`index=None` + placeholder).
+  7. **Message utilisateur affiché immédiatement** après Entrée (rendu avant l'appel bloquant `ask()`), avec `st.spinner` « The agent is thinking... » pendant la génération.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **192 tests passent** (191 + TU-114). Commit local (push sur instruction explicite).
+
+### Décisions clés
+- Point 1 : saisie chat cantonnée à l'onglet Conversation (pin bas-de-page abandonné — incompatible avec la restriction à un onglet en Streamlit 1.68).
+- Point 3 : confirmation systématique pour reset-query (l'utilisateur s'attendait à une fenêtre de confirmation).
+- Points 2/4 : pattern « session_state + st.rerun() dans le fragment dialog » retenu pour tous les dialogues.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Retest utilisateur des 7 correctifs (T9.2 « En revue » → « Terminé » si validé) ; revue T7.4/T7.6/T9.1 ; implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-18 — Séance 53 : retours de test UI v4 (T9.2) — 3 effets de bord corrigés (validation)
+
+### Actions réalisées
+- **Retours v4 (3 points) enregistrés dans la fiche T9.2** et traités dans `app.py` :
+  1. **Messages d'info absents après confirmation** (Administration/Database) : cause racine — `st.rerun()` juste après `st.success(...)` efface le run courant (tout élément rendu avant un `st.rerun()` est écarté). Fix : suppression des `st.rerun()` post-confirm/cancel (init-db, reset-query, load-tree, forget) ; le flag étant levé par le dialogue, aucun rerun n'est nécessaire.
+  2. **Selectbox From/To et Document-to-forget qui se re-remplissent après remise à blanc** : l'état « effacé » d'une selectbox `index=None` n'est pas stable. Fix : valeur vide explicite prépendue via helper pur `with_blank_option` (`[""] + options`, `index=0`) — **TU-115** ; `""` falsy → gardes de boutons conservées.
+  3. **Chat : saisie déplacée sous la réponse** : restructuration — message user ajouté à l'historique (affichage immédiat au-dessus de la saisie après rerun), `ask()` lancée en **thread** (`JOB_STATE["chat"]`, statut « Agent running... (Xs) » via `_wait_thread`), puis réinjection des nouveaux messages + `st.rerun()` en fin de réponse : la conversation reste au-dessus de la zone de saisie, en bas du volet Conversation (option B retenue ; option A — chat input hors onglet épinglé — écartée car visible dans tous les volets).
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **193 tests passent** (192 + TU-115). Commit local (push sur instruction explicite).
+
+### Décisions clés
+- Suppression des `st.rerun()` post-confirmation : le dialogue se ferme via le flag levé dans le fragment, pas besoin de rerun — et le rerun aurait effacé le message de succès.
+- Valeur vide explicite (`""`) plutôt que `index=None` pour les pickers : remise à blanc stable.
+- Chat : pattern thread + rerun (cohérent avec pipeline/review) ; compromis acté — saisie en bas du volet Conversation mais non collée au bas de la fenêtre.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Retest utilisateur des 3 correctifs (T9.2 « En revue » → « Terminé » si validé) ; revue T7.4/T7.6/T9.1 ; implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-18 — Séance 54 : retours de test UI v5 (T9.2) — 3 correctifs (validation)
+
+### Actions réalisées
+- **Retours v5 (3 points) enregistrés dans la fiche T9.2** et traités dans `app.py` :
+  1. **Dialogue load-tree « branché » sur init-db** : cause racine — `resolve_dialog_choice` popait la clé globale `dialog_choice` sur le premier appel dont le flag ne correspondait pas → consommation croisée. Fix : clé **par flag** (`dialog_choice_<flag}`) ; TU-114 réécrit (test de non-interférence entre flags).
+  2. **Message utilisateur en double** : `ask()` ré-ajoute le message `user` dans l'historique ; le code l'ajoutait aussi à la soumission. Fix : helper pur `new_session_messages` (écho user leading écarté) — **TU-116**.
+  3. **(Optionnel) Saisie chat toujours visible** : CSS `position: sticky; bottom: 0` sur `div[data-testid="stChatInput"]` dans le volet Conversation (best-effort).
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **194 tests passent** (193 + TU-116). Commit local (push sur instruction explicite).
+
+### Décisions clés
+- Clé de choix de dialogue par flag (pas de clé globale) : un dialogue en attente ne peut plus être consommé par un autre gestionnaire.
+- Le doublon venait de la responsabilité partagée de l'ajout du message user (UI + `ask()`) ; l'écho est désormais écarté côté UI.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Retest utilisateur des 3 correctifs (T9.2 « En revue » → « Terminé » si validé) ; revue T7.4/T7.6/T9.1 ; implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-18 — Séance 55 : retour UI v6 (T9.2) — doublon du premier message chat (validation)
+
+### Actions réalisées
+- **Diagnostic du doublon du premier message utilisateur** (constaté 1 fois sur 2, absent après relance) : cause racine **côté implémentation**, pas côté chunks LLM — la valeur soumise à `st.chat_input` est re-livrée au rerun suivant quand le script appelle `st.rerun()` dans le même run que la soumission (`_wait_thread` le fait à chaque polling). Si le job agent est déjà terminé à ce run (réponse rapide), la question re-livrée était consommée une 2ᵉ fois → message user dupliqué. Le hasard venait de la latence de la réponse, pas du contenu LLM. **Fix** : `consume_chat_question` (marqueur `chat_consumed` idempotent) — **TU-117**.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **195 tests passent**. Commit local (push sur instruction explicite).
+
+### Décisions clés
+- Consommation idempotente de la soumission chat (marqueur de session), le statut du job ne suffisant pas (course fin-du-job/rerun).
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Retest utilisateur (T9.2 « En revue » → « Terminé » si validé) ; revue T7.4/T7.6/T9.1 ; implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-18 — Séance 56 : validation T7.4/T7.6/T9.1/T9.2 (→ Terminé) + création T10.1 revue de code (gestion de projet)
+
+### Actions réalisées
+- **Kanban** : T7.4, T7.6, T9.1, T9.2 passées de « En revue » à **« Terminé »** (validation utilisateur séance 55 : « tous les tests sont bons ») ; dates de validation consignées dans les 4 fiches (`docs/tasks/T*.md`).
+- **T10.1 créée** (nouvel EPIC E10 « Revue de code », colonne « À faire », **avant T9.3** sur demande utilisateur, dépendance T9.2) : « Revue de code : étude des factorisations nécessaires et application si oui » — périmètre `src/`, `app.py`, `tests/`, sans régression ; description ajoutée dans « Description des tâches », fiche `docs/tasks/T10.1_revue_de_code.md` créée.
+- Aucun code modifié ; **195 tests** inchangés (dernière exécution séance 55).
+
+### Décisions clés
+- T10.1 avant T9.3 : la revue de code (factorisations éventuelles) est faite sur une base de code stabilisée avant d'y ajouter le volet Category Tree.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- T10.1 (revue de code, En cours → En revue) sur feu vert ; puis T9.3 ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-18 — Séance 57 : T10.1 revue de code — rapport + factorisations appliquées (implémentation)
+
+### Actions réalisées
+- **T10.1 passée « En cours »** (séance 56) puis revue effectuée : scan AST (docstrings, code mort, duplications) + lecture de `src/`, `app.py`, `tests/` (~7 900 lignes). Rapport consigné dans `docs/tasks/T10.1_revue_de_code.md`.
+- **Correctifs 1–5 appliqués** (feu vert utilisateur) : (1) `pipeline.run_step0` supprimé (code mort) ; (2) `clients.py::mistral_client` factory mémoïsé unique (analysis/ocr/agent ; alias `_client` conservé pour les tests) — la voie OCR hérite du cache ; (3) `journal.append_log` unique pour les 5 helpers de log, sémantique « ne lève jamais » unifiée ; (4) `app.py` : `query_ro()` unique, `connect_ro` dans `db/connection.py`, requête Querying exécutée une seule fois ; (5) docstrings des 4 fermetures d'`app.py` + `import pandas` en tête. Proposition 6 (blocs confirmation Administration) non retenue.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **195 tests passent**, 0 docstring manquante, 0 référence à `run_step0`. Commit local (push sur instruction). Kanban T10.1 → « En revue ».
+
+### Décisions clés
+- Logs : sémantique unifiée « ne lève jamais » (OSError avalé partout) ; `_log_query` écrit Q et A sur deux lignes horodatées.
+- `connect_ro` centralisé dans `db/connection.py` (un seul pattern de connexion).
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Validation utilisateur T10.1 (« En revue » → « Terminé ») ; puis T9.3 (volet Category Tree) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-18 — Séance 58 : fix du doublon du premier message chat (T10.1, correctif post-revue)
+
+### Actions réalisées
+- **Diagnostic demandé avant action** : la refactorisation de la séance 57 n'était PAS en cause (seule une docstring ajoutée au bloc chat). Cause racine prouvée par simulation : `ask()` insère le system prompt en index 0 sur un historique disque vide → le delta par index `full_history[before:]` incluait le message user original + l'écho → doublon, uniquement au premier échange d'une exécution fraîche (cohérent avec les constats utilisateur).
+- **Correctif (feu vert)** : delta par identité d'objets — `chat_new_messages(full_history, prefix_ids, question)` dans `app.py` (system et écho user exclus) ; `new_session_messages` supprimé, TU-116 remplacé par **TU-118** (historique frais + historique existant).
+- **Vérifications** : simulation du scénario bugé → session `[user, assistant]` (1 user) ; `py_compile` OK, `pyflakes src app.py` clean, **195 tests passent**. Commit + push `dev` (instruction explicite).
+
+### Décisions clés
+- Le delta « nouveaux messages » ne doit pas être calculé par index (insert du system prompt) mais par identité d'objets.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Validation utilisateur T10.1 (« En revue » → « Terminé ») ; puis T9.3 (volet Category Tree) ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-18 — Séance 59 : libellé UI « saved and logged » + création T8.5 (reclassification unitaire) (gestion de projet)
+
+### Actions réalisées
+- **UI** : message « Save File » du volet Administration/Configuration : « saved and journalled » → « saved and logged » (`app.py`). (Autres occurrences de « journalled » laissées telles quelles, hors scope : `cli.py` « Rejections journalled in ... », docstring `pipeline.py`.)
+- **Kanban** : **T8.5 créée** (EPIC E8, colonne « À faire », dépendance T8.2) : « Reclassification d'un document unitaire (`doc_id` → catégorie cible), commande purement programmatique » — étude/conception d'abord (signature, idempotence, cible inactive, `is_primary`, historique `valid_to`, journalisation, usages prévus) ; description ajoutée dans « Description des tâches », fiche `docs/tasks/T8.5_reclassification_unitaire.md` créée.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **195 tests passent**. Commit local (push sur instruction explicite).
+
+### Décisions clés
+- T8.5 en E8 à côté de T8.2 (reclassement en masse), dépendance T8.2.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Validation T10.1 → « Terminé » ; conception T8.5 ou implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-18 — Séance 60 : T9.3 implémentée (volet « Category Tree ») (implémentation)
+
+### Actions réalisées
+- **T9.3 passée « En cours »** (dépendance T9.2 Terminé) ; conception déjà actée (séance 51) — aucune autre décision nécessaire, onglet placé juste après « Querying » (confirmé).
+- **Implémentation dans `app.py`** : helpers purs `category_tree(base)` (arbre imbriqué depuis `category` actives, trié par libellé, compteurs au classement courant `valid_to IS NULL`, catégorie inactive exclue avec promotion de l'enfant en racine) et `documents_in_category(base, category_id)` (classement courant, trié par doc_id), tous deux via `query_ro` ; nouvel onglet « **Category Tree** » après « Querying » : `st.expander` imbriqués « label (N) », les feuilles listent « doc_id — title ».
+- **Tests** : TU-119 (`category_tree`) + TU-120 (`documents_in_category`) dans `tests/unit/test_app.py` + `tests/plan_tests.md`.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **197 tests passent**, scan AST : 0 docstring manquante. Commit local (pas de push demandé). Kanban T9.3 → « En revue ».
+
+### Décisions clés
+- Rendu 100 % natif (expanders imbriqués) ; compteurs et listes au classement courant uniquement (cohérent T7.5/T8.2).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Validation utilisateur T9.3 et T10.1 (« En revue » → « Terminé ») ; conception T8.5 (reclassification unitaire) ; push `dev` et PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-18 — Séance 61 : retours T9.3 — compteurs cumulatifs + expandeurs sans bordure (validation)
+
+### Actions réalisées
+- **Retour 2 (compteurs)** : confirmé — le compteur par nœud ne comptait que les documents directement rattachés (pas les sous-catégories). Fix : `category_tree` rend le compteur **cumulatif** (nœud + descendants, agrégation bottom-up) ; TU-119 revue avec un document direct sur le parent (cumul 3 = 1 direct + 2 fils).
+- **Retour 1 (UI)** : CSS injecté dans le volet « Category Tree » pour supprimer la bordure des expandeurs (`border:none; box-shadow:none` sur `stExpander`) — seul le texte reste visible.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **197 tests passent**. Commit local (push sur instruction explicite).
+
+### Décisions clés
+- Compteur d'un nœud = documents au classement courant, **cumulés sur toute la branche**.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Retest utilisateur T9.3 ; validation T9.3/T10.1 → « Terminé » ; conception T8.5 ; push `dev` + PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-18 — Séance 62 : retour T9.3 (cadres) — sélecteur CSS corrigé (validation)
+
+### Actions réalisées
+- **Cadres des catégories toujours visibles** : cause racine trouvée dans le frontend Streamlit 1.68 — le cadre est porté par le `details` interne de l'expander (`hasBorder` → `borderStyle/Width/Color`) et le filet par le `summary`, pas par `div[data-testid="stExpander"]`. CSS corrigé : `div[data-testid="stExpander"] details, summary { border:none !important; box-shadow:none !important; outline:none !important; }`.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **197 tests passent**. Commit local (push sur instruction explicite).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Retest visuel T9.3 ; validation T9.3/T10.1 → « Terminé » ; conception T8.5 ; push `dev` + PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-18 — Séance 62 : alignements documentaires avant merge dev→main (re-documentation)
+
+### Actions réalisées
+- **README.md / README.en.md** (ligne `ui`) : onglets de l'UI mis à jour — Administration / Operations / Conversation / Querying / **Category Tree** (arborescence des catégories actives, compteurs cumulatifs au classement courant, documents aux feuilles). La ligne était obsolète depuis T9.2 (anciens noms « Base & config », « Opérations », « Interrogation », reset-query déplacé).
+- **docs/conception/conception.md** §8 P1 : « mode interrogation à quatre outils » → « cinq outils (T7.6 : `forget_document` ajouté) ».
+- **docs/projet/kanban.md** (description EPIC E7) : « 4 outils en lecture seule » → « 4 outils en lecture seule + 1 outil à effet de bord (`forget_document`, T7.6) », outil ajouté à la liste.
+- Aucun autre écart trouvé (scan « Base & config », « quatre outils », onglets UI) ; kanban, fiches, `plan_tests.md`, SESSIONS.md déjà à jour.
+- **Vérifications** : `pyflakes src app.py` clean, **197 tests passent** (docs seuls modifiés). Commit local (push sur instruction explicite).
+
+### État avant merge
+- T9.3 et T10.1 en « En revue » (à valider → « Terminé » avant merge) ; T8.5 « À faire » ; PR `dev` → `main` (CI) sur instruction explicite.
+
+### Blocages
+- Aucun.
+
+---
+
+## 2026-12-18 — Séance 63 : validation T9.3 et T10.1 (→ Terminé) + push dev (gestion de projet)
+
+### Actions réalisées
+- **Kanban** : T9.3 et T10.1 passées de « En revue » à **« Terminé »** (validation utilisateur séance 62) ; dates consignées dans les fiches. Colonne « En revue » vide. Reste en « À faire » : T8.5 (reclassification unitaire — nouvelle fonctionnalité).
+- **Push `dev`** (instruction explicite) : envoi des derniers commits locaux (`663a20a`, `0b5aa6d`, `cd0d1cc`, `23fe70d`, `5a2229b`, `fc373ce`).
+- **Vérifications** : `pyflakes src app.py` clean, **197 tests passent**.
+
+### Décisions clés
+- Projet quasiment terminé hors T8.5 (en conception).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Conception T8.5 (reclassification unitaire) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur (le merge reste à sa charge).

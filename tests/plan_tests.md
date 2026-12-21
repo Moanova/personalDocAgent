@@ -173,3 +173,66 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
 | TU-102 | T9.1 (fix CI) | `iter_allowed_files` : parcours trié (déterministe), indépendant de l'ordre de création des fichiers | `tests/unit/test_perimeter.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-103 | T9.2 (fix C.2.1/C.2.2) | `run_in_thread` : aucun accès à `st` (fix `NameError`) ; résultat/erreur/status écrits dans `app._JOB_STATE` depuis le thread (succès + exception) | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-104 | T9.2 (C.3) | `log_command` : ligne horodatée ajoutée par appel ; ne lève jamais sur chemin inécrivable | `tests/unit/test_journal.py` |
+| TU-105 | T9.2 (C.3) | `pipeline.run` journalise `pipeline start` + `pipeline done` (acquired/written/duplicates) dans `data/commands.log` | `tests/unit/test_journal.py` |
+| TU-106 | T9.2 (C.3) | `analyze_base` / `review_base` journalisent start + done sur base vide (aucun appel API) | `tests/unit/test_journal.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-107 | T9.2 (C.3) | `app.JOB_STATE` est le même objet que `personaldocagent.ui_state.JOB_STATE` (module importé : persiste entre les reruns Streamlit) | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-108 | T9.2 (C.3) | `_wait_thread` : widget `st.status` en ligne (state=running + temps écoulé, pas de %) pendant le job, puis complete/error et `(result, error)` ; idle → `(None, None)` | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-109 | T9.2 (C.2.3) | `resolve_category` : libellé inconnu → `ValueError` avec suggestions de libellés actifs proches (« did you mean: ... »), ou nombre de catégories actives si aucune | `tests/unit/test_classification.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-110 | T9.2 (A.2.1) | Helpers `base_initialized` / `tree_loaded` / `has_query_history` : détection de l'état (base initialisée, arbre chargé, historique non vide) | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-111 | T9.2 (A.2.2.3) | `active_category_labels` : libellés des catégories actives, triés ; inactives exclues ; base absente → liste vide | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-112 | T9.2 (A.2.2.4) | `document_options` : options « doc_id — title (catégorie courante) », triées par doc_id ; sans catégorie → 'uncategorized' ; base absente → [] | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-113 | T9.2 (A.2.3) | `visible_messages` : seuls les messages user/assistant à contenu non vide sont affichés (pas de bulle vide pour les appels d'outils) | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-114 | T9.2 (retours v3, points 2/4) | `resolve_dialog_choice` : dialogue ouvert (confirm == flag) → "" ; après clic sur un bouton (choix stocké, flag levé), le choix est retourné une seule fois puis "" ; pas d'interférence entre flags | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-115 | T9.2 (retours v4, point 2) | `with_blank_option` : valeur vide explicite prépendue aux options des selectbox (remise à blanc stable) ; "" falsy (gardes conservées) | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-116 | T9.2 (retours v5, point 2) | ~~`new_session_messages`~~ **remplacé par TU-118** (séance 57 : le delta par index était décalé par l'insert du system prompt) | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-117 | T9.2 (retours v6, point 1) | `consume_chat_question` : consommation idempotente d'une soumission chat_input (valeur re-livrée au rerun) — même si le job est déjà terminé ; marqueur levé à la soumission suivante | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-118 | T10.1 (fix doublon chat, séance 57) | `chat_new_messages` : delta par identité d'objets (robuste à l'insert du system prompt en index 0), system et écho user de la question exclus — couvre historique frais et historique existant | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-119 | T9.3 (revu séance 60) | `category_tree` : arbre imbriqué depuis `category` (actives), trié par libellé ; compteurs au classement courant **cumulatifs** (nœud + descendants) ; catégorie inactive exclue (enfant promu racine) ; base absente → [] | `tests/unit/test_app.py` |
+| TU-120 | T9.3 | `documents_in_category` : (doc_id, title) du classement courant (`valid_to IS NULL`), triés par doc_id ; classements clôturés exclus ; base absente → [] | `tests/unit/test_app.py` |

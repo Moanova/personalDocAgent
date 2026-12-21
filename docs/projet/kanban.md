@@ -102,7 +102,7 @@ Persister les `AnalysisRecord` de l'étape 2 dans la fiche complète du document
 ---
 
 ## E7 — Mode interrogation (agent conversationnel, lecture seule)
-Recherche et question-réponse sur le fonds, distinct du pipeline par lots (cf. `conception.md` §7). L'agent n'a jamais de chemins de fichiers : il orchestre **4 outils en lecture seule** (`interrogation/tools.py`) puis rédige la réponse. Outils : `search_documents(filters)` (métadonnées), `search_fulltext(expression)` (FTS5 sur `conversion`), `read_document(doc_id)` (texte + description, troncature avec extrait autour des occurrences), `aggregate(restricted_query)` (sommes/comptages sur champs whitelistés, montants via `json_extract` sur `attributes`). Architecture : `chat.complete` + function calling, historique dans une liste Python (persistable JSON), **ancrage obligatoire** des réponses (doc_id + titre), journalisation des requêtes.
+Recherche et question-réponse sur le fonds, distinct du pipeline par lots (cf. `conception.md` §7). L'agent n'a jamais de chemins de fichiers : il orchestre **4 outils en lecture seule** plus **1 outil à effet de bord** (`interrogation/tools.py`, T7.6) puis rédige la réponse. Outils : `search_documents(filters)` (métadonnées), `search_fulltext(expression)` (FTS5 sur `conversion`), `read_document(doc_id)` (texte + description, troncature avec extrait autour des occurrences), `aggregate(restricted_query)` (sommes/comptages sur champs whitelistés, montants via `json_extract` sur `attributes`), `forget_document(doc_id)` (purge base + exclusion du fichier source, double garde, audit `data/forget.log`). Architecture : `chat.complete` + function calling, historique dans une liste Python (persistable JSON), **ancrage obligatoire** des réponses (doc_id + titre), journalisation des requêtes.
 
 | Tâche | Titre | Dépendances |
 |---|---|---|
@@ -123,6 +123,7 @@ Compléter les champs et tables non renseignés en l'état du code (`document` :
 | T8.2 | Reclassement en masse des documents (opération courante prévue par `conception.md` §3.5/§9.4 ; appui sur `category.active` et la catégorie « Non classé ») | T1.3, T6.1 |
 | T8.3 | Commande CLI de reprise ciblée (boucle E6 du `modèleTraitement.mmd` : relancer l'analyse des documents signalés par `pending_review()`) | T4.3, T6.3 |
 | T8.4 | Sécurisation du chargement de la config : épinglage par variable d'environnement + audit (journalisation déjà en place) | T1.4 |
+| T8.5 | Reclassification d'un document unitaire (`doc_id` → catégorie cible), commande purement programmatique (étude/conception) | T8.2 |
 
 
 ## E9 — UI locale d'administration et d'utilisation (Streamlit)
@@ -131,19 +132,30 @@ Interface simple en local (Streamlit) pour administrer et utiliser l'application
 | Tâche | Titre | Dépendances |
 |---|---|---|
 | T9.1 | UI Streamlit : init base, édition config, lancement analyse, chat d'interrogation, SQL prédéfinies | T4.3, T7.3, T8.4 |
+| T9.2 | Retours de test de l'UI Streamlit (améliorations d'UI + correctifs d'exécution) | T9.1 |
+| T9.3 | Volet « Category Tree » : hiérarchie des catégories en expanders imbriqués (compteurs de documents, liste des documents aux feuilles) | T9.2 |
+
+
+## E10 — Revue de code (qualité et factorisation)
+Revue transversale de la base de code (`src/personaldocagent/`, `app.py`, `tests/`) : étudier si des factorisations sont nécessaires (duplications, responsabilités à clarifier, helpers à extraire) et les appliquer si oui, sans régression (`pyflakes src` clean, suite de tests verte). Demandée avant l'implémentation de T9.3.
+
+| Tâche | Titre | Dépendances |
+|---|---|---|
+| T10.1 | Revue de code : étude des factorisations nécessaires et application si oui | T9.2 |
 
 
 ---
 
 # Tableau du kanban
 
+## À faire
+T8.5
+
+
 ## En cours
 
 
 ## En revue
-T7.4
-T7.6
-T9.1
 
 
 ## Terminé
@@ -173,11 +185,17 @@ T6.3
 T7.1
 T7.2
 T7.3
+T7.4
 T7.5
+T7.6
 T8.1
 T8.2
 T8.3
 T8.4
+T9.1
+T9.2
+T9.3
+T10.1
 
 
 ---
@@ -415,9 +433,33 @@ T8.4
 - **Critères d'acceptation** : scénarios ci-dessus testés, `pytest` vert, journal `data/config_usage.log` écrit à chaque lancement quelle que soit la sous-commande.
 - **Dépendances** : T1.4.
 
+## T8.5 — Reclassification d'un document unitaire (commande purement programmatique)
+- **Objectif** : étudier puis concevoir une opération de reclassement **unitaire** : déplacer un seul document (`doc_id`) vers une catégorie cible, en complément du reclassement en masse (T8.2) — commande purement programmatique (fonction appelable, ex. pour un agent/outil), avec historique conservé (`document_category.valid_to`) et rapport minimal. L'étude doit trancher : signature, idempotence, catégorie cible inactive ou non, interaction avec `is_primary`, journalisation.
+- **Livrables** : conception actée (fiche), puis implémentation + tests si feu vert ; CLI/UI si décidé.
+- **Critères d'acceptation** : conception validée point par point avec l'utilisateur ; si implémentée : idempotente, historique conservé, `pytest` vert, `pyflakes src` clean.
+- **Dépendances** : T8.2.
+
 ## T9.1 — UI Streamlit d'administration et d'utilisation
 - **Objectif** : fournir une UI simple, personnelle et locale (Streamlit) adossée aux points d'entrée existants : (1) initialisation de la base (`init_db`) ; (2) édition des fichiers YAML de la config — dans le respect de la config épinglée (T8.4), chaque modification étant tracée par les empreintes de `data/config_usage.log` ; (3) lancement du pipeline puis de l'analyse (`run` + `analyze_base(..., persist=True)`) ; (4) interrogation en langage naturel (chat `ask()`, historique `data/query_history.json`) ; (5) requêtes SQL prédéfinies (dictionnaire nom → `SELECT` en dur, connexion `mode=ro`).
 - **Choix actés** : connexion SQLite **ouverte et fermée à chaque opération** (aucun cache Streamlit, aucune connexion globale conservée entre les réexécutions du script) ; lancement **local uniquement** (`streamlit run app.py --server.address 127.0.0.1`, Streamlit n'ayant pas d'authentification native) ; appels bloquants à l'API Mistral (OCR/analyse) en **thread d'arrière-plan** avec barre de progression (`st.progress` + polling), l'UI ne devant pas se figer.
 - **Livrables** : `app.py` (une page, chaque fonction UI mappée 1:1 sur une fonction existante testée), dépendance `streamlit` ajoutée à `pyproject.toml` + `uv.lock` régénéré, `README.md`/`README.en.md` (lancement local), validation manuelle de l'UI (la logique métier reste couverte par les tests existants).
 - **Critères d'acceptation** : `streamlit run` en local ouvre l'UI et chaque action fonctionne sur un petit corpus ; aucune exposition réseau ; `pytest` vert.
 - **Dépendances** : T4.3, T7.3, T8.4.
+
+## T9.2 — Retours de test de l'UI Streamlit (améliorations + correctifs)
+- **Objectif** : intégrer les retours de test utilisateur sur l'UI Streamlit livrée en T9.1 (séance 51, consignés en détail dans `docs/tasks/T9.2_retours_test_ui.md`) : anglicisation/renommage des libellés, infobulles, champs d'état à gauche des boutons avec messages de résultat/erreur non rémanents, déplacements de boutons entre volets, nouveau volet « Querying », traduction en anglais des requêtes prédéfinies, correctifs d'exécution (`NameError: st` dans les threads pipeline/review, warning `use_container_width`, erreur `reclassify` sur catégorie cible inconnue).
+- **Livrables** : `app.py`, `config/predefined_queries*.json`, tests (`tests/unit/test_app.py`, `tests/plan_tests.md`), fiche `docs/tasks/T9.2_retours_test_ui.md`, README si besoin.
+- **Critères d'acceptation** : chaque point des retours traité ou arbitré point par point avec l'utilisateur ; `pytest` vert, `pyflakes src` clean, aucun warning Streamlit au lancement.
+- **Dépendances** : T9.1.
+
+## T9.3 — Volet « Category Tree » : hiérarchie des catégories en arbre visuel
+- **Objectif** : ajouter un volet dédié à l'affichage de la **hiérarchie des catégories** (non tabulaire) : expanders imbriqués construits depuis `category.parent_id`, chaque nœud portant le **nombre de documents** au classement courant ; aux **feuilles** (catégorie sans sous-catégorie active), liste des documents rattachés (classement courant, `valid_to IS NULL`).
+- **Livrables** : `app.py` (nouvel onglet « Category Tree »), helpers purs testables `category_tree(base)` (arbre + compteurs) et `documents_in_category(base, category_id)`, tests TU, fiche `docs/tasks/T9.3_volet_category_tree.md`.
+- **Critères d'acceptation** : l'arbre reflète la table `category` (actives), les compteurs sont corrects, les feuilles listent leurs documents ; `pytest` vert, `pyflakes src` clean.
+- **Dépendances** : T9.2.
+
+## T10.1 — Revue de code : étude des factorisations nécessaires et application si oui
+- **Objectif** : revue transversale de la base de code (`src/personaldocagent/`, `app.py`, `tests/`) pour étudier si des factorisations sont nécessaires — duplications, responsabilités à clarifier, helpers à extraire — et les appliquer si oui, sans régression. Demandée par l'utilisateur avant l'implémentation de T9.3.
+- **Livrables** : code refactorisé si pertinent, tests (suite complète verte, `pyflakes src` clean), fiche `docs/tasks/T10.1_revue_de_code.md`, kanban.
+- **Critères d'acceptation** : chaque factorisation proposée est justifiée (duplication avérée ou responsabilité mal placée) et validée avec l'utilisateur ; aucun changement de comportement ; `pytest` vert, `pyflakes src` clean.
+- **Dépendances** : T9.2.

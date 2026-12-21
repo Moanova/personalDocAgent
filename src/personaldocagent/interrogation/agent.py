@@ -15,8 +15,9 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ..analysis import _client
+from ..clients import mistral_client as _client
 from ..config import AgentsConfig
+from ..journal import append_log
 from ..prompts.query import SUMMARY_PREFIX, build_summary_prompt, build_system_prompt
 from . import tools as query_tools
 
@@ -302,12 +303,9 @@ def maybe_compact(messages: list, client, agents: AgentsConfig, usage_path: Path
 
 
 def _log_query(question: str, answer: str, journal: Path = DEFAULT_QUERY_LOG) -> None:
-    """Append the question/answer pair to the query journal."""
-    journal = Path(journal)
-    journal.parent.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    with journal.open("a", encoding="utf-8") as f:
-        f.write(f"{stamp} | Q: {question}\n{stamp} | A: {answer}\n\n")
+    """Append the question/answer pair to the query journal (one timestamped line each)."""
+    append_log(journal, f"Q: {question}")
+    append_log(journal, f"A: {answer}")
 
 
 def ask(

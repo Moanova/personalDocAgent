@@ -8,23 +8,13 @@
 # -------------------------------------------------------------------
 """OCR route: handoff to mistral-ocr-latest, persisted in the conversion table."""
 
-import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ..clients import mistral_client as _client
 from ..config import AgentsConfig
 from ..contracts import AcquisitionResult
-
-
-def _client(api_key_env: str):
-    """Build a Mistral client from the given environment variable (lazy, no network call here)."""
-    from mistralai.client import Mistral
-
-    api_key = os.environ.get(api_key_env)
-    if not api_key:
-        raise RuntimeError(f"{api_key_env} is not set: cannot call the Mistral OCR API")
-    return Mistral(api_key=api_key)
 
 
 def convert(path: Path, agents: AgentsConfig, client=None) -> AcquisitionResult:
