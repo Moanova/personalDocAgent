@@ -235,29 +235,40 @@ def reset_context_memory() -> None:
             p.unlink()
 
 
+def resolve_dialog_choice(state, flag: str) -> str:
+    """Resolve the outcome of a confirmation dialog (pure, testable with any mutable mapping).
+
+    While state["confirm"] == flag the dialog is open and no choice is pending (""). Once a
+    dialog button has stored the choice in state["dialog_choice"] and cleared the flag,
+    returns "confirm"/"cancel" exactly once, then "" again."""
+    if state.get("confirm") == flag:
+        return ""
+    return state.pop("dialog_choice", "")
+
+
 def _confirm_dialog(st, flag: str, title: str, body: str) -> str:
     """Render a modal confirm dialog while st.session_state["confirm"] == flag.
 
-    Returns "confirm" or "cancel" on the run where the corresponding button was clicked
-    (the flag is cleared), "" otherwise."""
-    if st.session_state.get("confirm") != flag:
-        return ""
-    result = ""
+    st.dialog is a fragment: clicking a button reruns only the dialog function, not the full
+    script, so the choice is stored in session state and st.rerun() forces a full rerun;
+    the outcome is then read back via resolve_dialog_choice on that rerun."""
+    if st.session_state.get("confirm") == flag:
 
-    @st.dialog(title)
-    def _dialog():
-        nonlocal result
-        st.write(body)
-        c1, c2 = st.columns(2)
-        if c1.button("Confirm", width=250):
-            result = "confirm"
-        if c2.button("Cancel", width=250):
-            result = "cancel"
+        @st.dialog(title)
+        def _dialog():
+            st.write(body)
+            c1, c2 = st.columns(2)
+            if c1.button("Confirm", width=250):
+                st.session_state["dialog_choice"] = "confirm"
+                st.session_state.pop("confirm", None)
+                st.rerun()
+            if c2.button("Cancel", width=250):
+                st.session_state["dialog_choice"] = "cancel"
+                st.session_state.pop("confirm", None)
+                st.rerun()
 
-    _dialog()
-    if result:
-        st.session_state.pop("confirm", None)
-    return result
+        _dialog()
+    return resolve_dialog_choice(st.session_state, flag)
 
 
 def run_in_thread(state_key: str, fn) -> None:
@@ -369,15 +380,10 @@ def main() -> None:
             st.rerun()
 
         if st.button("Reset Context Memory", width=250):
-            if has_query_history(query_agent.DEFAULT_HISTORY_PATH):
-                st.session_state["confirm"] = "reset-query"
-            else:
-                reset_context_memory()
-                st.session_state.pop("chat_history", None)
-                st.success("Conversation memory cleared.")
+            st.session_state["confirm"] = "reset-query"
         choice = _confirm_dialog(
-            st, "reset-query", "Conversation memory not empty",
-            "Query history exists. Reset the conversation memory?",
+            st, "reset-query", "Reset conversation memory",
+            "Delete the persisted conversation memory (query history)?",
         )
         if choice == "confirm":
             reset_context_memory()
@@ -492,12 +498,16 @@ def main() -> None:
         st.subheader("Reclassify")
         labels = active_category_labels(base)
         from_label = (
-            st.selectbox("From", labels, placeholder="Select a category", help="Source category (type to filter)")
+            st.selectbox(
+                "From", labels, index=None, placeholder="Select a category", help="Source category (type to filter)"
+            )
             if labels
             else None
         )
         to_label = (
-            st.selectbox("To", labels, placeholder="Select a category", help="Target category (type to filter)")
+            st.selectbox(
+                "To", labels, index=None, placeholder="Select a category", help="Target category (type to filter)"
+            )
             if labels
             else None
         )
@@ -537,6 +547,7 @@ def main() -> None:
             st.selectbox(
                 "Document to forget",
                 list(label_to_id),
+                index=None,
                 placeholder="Select a document",
                 help="Documents of the application database (type to filter)",
             )
@@ -577,6 +588,28 @@ def main() -> None:
         for m in visible_messages(session_history):
             with st.chat_message(m["role"]):
                 st.markdown(m["content"])
+        question = st.chat_input("What would you like to do or know?")
+        if question:
+            with st.chat_message("user"):
+                st.markdown(question)
+            agents = load_config(config_dir).agents
+            conn = connect(base)
+            try:
+                full_history = query_agent.load_history(query_agent.DEFAULT_HISTORY_PATH) + session_history
+                before = len(full_history)
+                with st.spinner("The agent is thinking..."):
+                    answer = query_agent.ask(
+                        question, history=full_history, conn=conn, agents=agents, config_dir=config_dir
+                    )
+            except Exception as exc:  # noqa: BLE001 - surfaced via st.error
+                st.error(str(exc))
+            else:
+                query_agent.save_history(query_agent.DEFAULT_HISTORY_PATH, full_history)
+                session_history.extend(full_history[before:])
+                with st.chat_message("assistant"):
+                    st.markdown(answer)
+            finally:
+                conn.close()
 
     with tab_queries:
         st.subheader("Predefined Queries")
@@ -599,28 +632,6 @@ def main() -> None:
 
             df = pd.DataFrame(rows, columns=selected["columns"] if len(selected["columns"]) == len(col_names) else col_names)
             st.dataframe(df, width="stretch", hide_index=True)
-
-    question = st.chat_input("What would you like to do or know?")
-    if question:
-        agents = load_config(config_dir).agents
-        conn = connect(base)
-        try:
-            full_history = query_agent.load_history(query_agent.DEFAULT_HISTORY_PATH) + session_history
-            before = len(full_history)
-            answer = query_agent.ask(
-                question, history=full_history, conn=conn, agents=agents, config_dir=config_dir
-            )
-        except Exception as exc:  # noqa: BLE001 - surfaced via st.error
-            st.error(str(exc))
-        else:
-            query_agent.save_history(query_agent.DEFAULT_HISTORY_PATH, full_history)
-            session_history.extend(full_history[before:])
-            with st.chat_message("user"):
-                st.markdown(question)
-            with st.chat_message("assistant"):
-                st.markdown(answer)
-        finally:
-            conn.close()
 
 
 if __name__ == "__main__":

@@ -976,3 +976,27 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Retest utilisateur du fix C.2.1/C.2.2 (pipeline/review dans l'UI), puis suite des points T9.2 v2 un par un (A. UI, B. requêtes, C.1/C.2.3 restants) ; validation des tâches en « En revue » (T7.4, T7.6, T9.1) ; PR dev → main sur instruction explicite.
+
+---
+
+## 2026-12-18 — Séance 52 : retours de test UI v3 (T9.2) — 7 correctifs (validation)
+
+### Actions réalisées
+- **Retours v3 (7 points) enregistrés dans la fiche T9.2** et traités dans `app.py` :
+  1. `st.chat_input` déplacé **dans l'onglet « Conversation » uniquement** (n'apparaît plus dans tous les volets ; le pin natif bas-de-page n'est possible que hors onglet — compromis acté : saisie uniquement dans l'onglet).
+  2. & 4. **Confirm/Cancel inopérants des dialogues** (init-db, load-tree) : cause racine confirmée dans la doc Streamlit 1.68 — `st.dialog` hérite de `st.fragment`, un clic ne relance que le fragment. Fix : clic → `st.session_state["dialog_choice"]` + levée du flag + `st.rerun()` (rerun complet) ; lecture du choix via helper pur `resolve_dialog_choice` (**TU-114**, `tests/plan_tests.md`). S'applique à tous les dialogues (init-db, reset-query, load-tree, forget).
+  3. **Confirmation « Reset Context Memory »** : elle était implémentée mais conditionnelle (historique non vide) — passée en **confirmation systématique** (action destructive), comme « Forget Document ».
+  5. & 6. Selectbox **From/To** (Reclassify) et **Document to forget** initialisées à vide (`index=None` + placeholder).
+  7. **Message utilisateur affiché immédiatement** après Entrée (rendu avant l'appel bloquant `ask()`), avec `st.spinner` « The agent is thinking... » pendant la génération.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **192 tests passent** (191 + TU-114). Commit local (push sur instruction explicite).
+
+### Décisions clés
+- Point 1 : saisie chat cantonnée à l'onglet Conversation (pin bas-de-page abandonné — incompatible avec la restriction à un onglet en Streamlit 1.68).
+- Point 3 : confirmation systématique pour reset-query (l'utilisateur s'attendait à une fenêtre de confirmation).
+- Points 2/4 : pattern « session_state + st.rerun() dans le fragment dialog » retenu pour tous les dialogues.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Retest utilisateur des 7 correctifs (T9.2 « En revue » → « Terminé » si validé) ; revue T7.4/T7.6/T9.1 ; implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.

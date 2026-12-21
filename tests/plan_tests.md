@@ -211,3 +211,7 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
 | TU-113 | T9.2 (A.2.3) | `visible_messages` : seuls les messages user/assistant à contenu non vide sont affichés (pas de bulle vide pour les appels d'outils) | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-114 | T9.2 (retours v3, points 2/4) | `resolve_dialog_choice` : dialogue ouvert (confirm == flag) → "" ; après clic sur un bouton (choix stocké, flag levé), le choix est retourné une seule fois puis "" ; pas d'interférence entre flags | `tests/unit/test_app.py` |

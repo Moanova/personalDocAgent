@@ -255,6 +255,31 @@ def test_job_state_lives_in_imported_module():
     assert app.JOB_STATE is ui_state.JOB_STATE
 
 
+def test_resolve_dialog_choice():
+    """TU-114 (T9.2, retours v3 points 2/4) : resolve_dialog_choice — dialog open
+    (state["confirm"] == flag) -> "" ; once a dialog button stored the choice and cleared the
+    flag, the choice ("confirm"/"cancel") is returned exactly once, then "" ; no cross-talk
+    between flags."""
+    from app import resolve_dialog_choice
+
+    state = {}
+    assert resolve_dialog_choice(state, "init-db") == ""
+    state["confirm"] = "init-db"
+    assert resolve_dialog_choice(state, "init-db") == ""
+    state["dialog_choice"] = "confirm"
+    state.pop("confirm")
+    assert resolve_dialog_choice(state, "init-db") == "confirm"
+    assert resolve_dialog_choice(state, "init-db") == ""
+    state["confirm"] = "reset-query"
+    state["dialog_choice"] = "cancel"
+    state.pop("confirm")
+    assert resolve_dialog_choice(state, "reset-query") == "cancel"
+    assert resolve_dialog_choice(state, "reset-query") == ""
+    state["dialog_choice"] = "confirm"
+    assert resolve_dialog_choice(state, "load-tree") == "confirm"
+    assert resolve_dialog_choice(state, "load-tree") == ""
+
+
 def test_wait_thread_uses_inline_status_widget():
     """TU-108 (T9.2, C.3): while running, _wait_thread shows an inline st.status (state="running",
     elapsed seconds, no percentage) and reruns; once done it shows state="complete" (or
