@@ -1219,3 +1219,21 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Conception T8.5 (reclassification unitaire) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur (le merge reste à sa charge).
+
+---
+
+## 2026-12-18 — Séance 63 (clôture) : PR #2 dev→main mergée, CI verte, main alignée sur dev (gestion de projet)
+
+### Actions réalisées
+- **PR #2 (`dev` → `main`) ouverte par l'utilisateur, CI passée (compileall + pyflakes + 197 tests), mergée par l'utilisateur** : `main` = `28b936f` (« Merge pull request #2 »), alignée avec `dev` = `8b506c2`.
+- **État du projet** : toutes les tâches Terminé sauf **T8.5 « À faire »** (reclassification d'un document unitaire, commande programmatique — conception à faire, fiche `docs/tasks/T8.5_reclassification_unitaire.md`, questions de conception listées).
+- Kanban, fiches, `plan_tests.md` (TU-96 à TU-120), README FR/EN, `conception.md`, SESSIONS.md à jour. `pyflakes src app.py` clean, **197 tests passent**. Commit de clôture pushé sur `dev`.
+
+### Décisions clés
+- Fin de séance 2026-12-18 : projet quasiment terminé hors T8.5.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Conception T8.5 (reclassification unitaire) : questions listées dans la fiche (signature, idempotence, cible inactive, `is_primary`, historique `valid_to`, journalisation, usages prévus) ; puis implémentation sur feu vert.
