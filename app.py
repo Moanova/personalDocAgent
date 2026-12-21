@@ -22,8 +22,10 @@ import threading
 import time
 from pathlib import Path
 
+import pandas as pd
 import yaml
 
+from personaldocagent.db.connection import connect_ro
 from personaldocagent.ui_state import JOB_STATE
 
 ROOT = Path(__file__).resolve().parent
@@ -115,10 +117,14 @@ def save_config_file(config_dir: Path, filename: str, content: str) -> None:
     log_config_usage(config_dir)
 
 
-def connect_ro(base: Path) -> sqlite3.Connection:
-    """Read-only SQLite connection (mode=ro URI), opened and closed by the caller."""
-    base = Path(base)
-    return sqlite3.connect(f"file:{base}?mode=ro", uri=True)
+def query_ro(base: Path, sql: str, params=()) -> list:
+    """Run one read-only query on the base (connection opened and closed here) and return the
+    rows. Raises sqlite3.Error on failure; callers decide how to handle it."""
+    conn = connect_ro(base)
+    try:
+        return conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
 
 
 def base_initialized(base: Path) -> bool:
@@ -127,14 +133,7 @@ def base_initialized(base: Path) -> bool:
     if not base.is_file():
         return False
     try:
-        conn = sqlite3.connect(f"file:{base}?mode=ro", uri=True)
-        try:
-            row = conn.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'document'"
-            ).fetchone()
-            return row is not None
-        finally:
-            conn.close()
+        return query_ro(base, "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'document'") != []
     except sqlite3.Error:
         return False
 
@@ -145,11 +144,7 @@ def tree_loaded(base: Path) -> bool:
     if not base.is_file():
         return False
     try:
-        conn = sqlite3.connect(f"file:{base}?mode=ro", uri=True)
-        try:
-            return conn.execute("SELECT COUNT(*) FROM category").fetchone()[0] > 0
-        finally:
-            conn.close()
+        return query_ro(base, "SELECT COUNT(*) FROM category")[0][0] > 0
     except sqlite3.Error:
         return False
 
@@ -160,12 +155,7 @@ def active_category_labels(base: Path) -> list[str]:
     if not base.is_file():
         return []
     try:
-        conn = sqlite3.connect(f"file:{base}?mode=ro", uri=True)
-        try:
-            rows = conn.execute("SELECT label FROM category WHERE active = 1 ORDER BY label").fetchall()
-            return [r[0] for r in rows]
-        finally:
-            conn.close()
+        return [r[0] for r in query_ro(base, "SELECT label FROM category WHERE active = 1 ORDER BY label")]
     except sqlite3.Error:
         return []
 
@@ -178,21 +168,16 @@ def document_options(base: Path) -> list[tuple[int, str]]:
     if not base.is_file():
         return []
     try:
-        conn = sqlite3.connect(f"file:{base}?mode=ro", uri=True)
-        try:
-            rows = conn.execute(
-                """
-                SELECT d.doc_id, d.dc_title, c.label FROM document d
-                LEFT JOIN document_category dc ON dc.doc_id = d.doc_id AND dc.valid_to IS NULL
-                LEFT JOIN category c ON c.category_id = dc.category_id
-                ORDER BY d.doc_id
-                """
-            ).fetchall()
-            return [
-                (r[0], f"{r[0]} — {r[1] or '(no title)'} ({r[2] or 'uncategorized'})") for r in rows
-            ]
-        finally:
-            conn.close()
+        rows = query_ro(
+            base,
+            """
+            SELECT d.doc_id, d.dc_title, c.label FROM document d
+            LEFT JOIN document_category dc ON dc.doc_id = d.doc_id AND dc.valid_to IS NULL
+            LEFT JOIN category c ON c.category_id = dc.category_id
+            ORDER BY d.doc_id
+            """,
+        )
+        return [(r[0], f"{r[0]} — {r[1] or '(no title)'} ({r[2] or 'uncategorized'})") for r in rows]
     except sqlite3.Error:
         return []
 
@@ -286,6 +271,7 @@ def _confirm_dialog(st, flag: str, title: str, body: str) -> str:
 
         @st.dialog(title)
         def _dialog():
+            """Dialog fragment: Confirm/Cancel store the choice per flag and force a full rerun."""
             st.write(body)
             c1, c2 = st.columns(2)
             if c1.button("Confirm", width=250):
@@ -309,6 +295,7 @@ def run_in_thread(state_key: str, fn) -> None:
     JOB_STATE[state_key] = {"status": "running", "result": None, "error": None, "start": time.time()}
 
     def target():
+        """Worker thread body: run fn() and store its result/error in JOB_STATE (never touches st)."""
         try:
             JOB_STATE[state_key]["result"] = fn()
         except Exception as exc:  # noqa: BLE001 - surfaced via st.error in the UI
@@ -469,6 +456,7 @@ def main() -> None:
         ) and JOB_STATE.get(key, {}).get("status") != "running":
 
             def job():
+                """Pipeline job body: acquisition + persistence (+ analysis when ticked)."""
                 results = run(config_dir, base)
                 out = {
                     "acquis": len(results),
@@ -613,6 +601,7 @@ def main() -> None:
             snapshot = list(session_history)
 
             def chat_job():
+                """Chat job body: ask the agent on disk history + session snapshot, persist, return the new messages."""
                 conn = connect(base)
                 try:
                     full_history = query_agent.load_history(query_agent.DEFAULT_HISTORY_PATH) + snapshot
@@ -648,12 +637,11 @@ def main() -> None:
             selected = next(q for q in queries if q["name"] == choice)
             conn = connect_ro(base)
             try:
-                rows = conn.execute(selected["sql"]).fetchall()
-                col_names = [d[0] for d in conn.execute(selected["sql"]).description]
+                cursor = conn.execute(selected["sql"])
+                rows = cursor.fetchall()
+                col_names = [d[0] for d in cursor.description]
             finally:
                 conn.close()
-            import pandas as pd
-
             df = pd.DataFrame(rows, columns=selected["columns"] if len(selected["columns"]) == len(col_names) else col_names)
             st.dataframe(df, width="stretch", hide_index=True)
 

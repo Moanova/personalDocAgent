@@ -15,10 +15,10 @@ Canonical resolution (realpath) happens before any evaluation. The application i
 import os
 import re
 from collections.abc import Iterator
-from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import PerimeterConfig
+from .journal import append_log
 
 DEFAULT_REJECTION_LOG = Path("data") / "rejections.log"
 
@@ -94,8 +94,4 @@ def iter_allowed_files(root: Path, perimeter: PerimeterConfig) -> Iterator[Path]
 
 def log_rejection(path: Path, reason: str, journal: Path = DEFAULT_REJECTION_LOG) -> None:
     """Append a timestamped line to the rejection log (the rejected file is never read)."""
-    journal = Path(journal)
-    journal.parent.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    with journal.open("a", encoding="utf-8") as f:
-        f.write(f"{timestamp} | {reason} | {Path(path).resolve()}\n")
+    append_log(journal, f"{reason} | {Path(path).resolve()}")

@@ -12,14 +12,13 @@ the source file from future indexing, never touching the physical file)."""
 
 import re
 import sqlite3
-from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
 
 from ..config import PerimeterConfig, log_config_usage
+from ..journal import append_log, log_command
 from ..contracts import SearchFilters
-from ..journal import log_command
 
 MAX_TEXT_CHARS = 4000
 FTS_LIMIT = 20
@@ -181,11 +180,7 @@ def _add_exclusion(config_dir: Path, source_file: str) -> bool:
 
 def _log_forget(doc_id: int, title: str, source_file: str, question: str, journal: Path = DEFAULT_FORGET_LOG) -> None:
     """Append one audit line to the forget journal (pattern of data/query.log)."""
-    journal = Path(journal)
-    journal.parent.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    with journal.open("a", encoding="utf-8") as f:
-        f.write(f"{stamp} | doc_id={doc_id} | title={title} | source_file={source_file} | question={question}\n")
+    append_log(journal, f"doc_id={doc_id} | title={title} | source_file={source_file} | question={question}")
 
 
 def forget_document(conn: sqlite3.Connection, doc_id: int, config_dir: Path, question: str = "-") -> dict:

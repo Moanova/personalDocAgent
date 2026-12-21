@@ -15,13 +15,20 @@ from pathlib import Path
 DEFAULT_COMMAND_LOG = Path("data") / "commands.log"
 
 
-def log_command(message: str, journal: Path = DEFAULT_COMMAND_LOG) -> None:
-    """Append a timestamped line to the command log. Never raises (safe from UI worker threads)."""
+def append_log(journal: Path, line: str) -> None:
+    """Append one line to an append-only log: create the parent directory, prefix the UTC
+    timestamp ("<stamp> | <line>"). Never raises (audit logs must not break the caller,
+    including UI worker threads)."""
     try:
         journal = Path(journal)
         journal.parent.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         with journal.open("a", encoding="utf-8") as f:
-            f.write(f"{stamp} | {message}\n")
+            f.write(f"{stamp} | {line}\n")
     except OSError:
         pass
+
+
+def log_command(message: str, journal: Path = DEFAULT_COMMAND_LOG) -> None:
+    """Append a timestamped line to the command log. Never raises (safe from UI worker threads)."""
+    append_log(journal, message)

@@ -22,6 +22,11 @@ def connect(db_path: Path) -> sqlite3.Connection:
     return conn
 
 
+def connect_ro(db_path: Path) -> sqlite3.Connection:
+    """Open a read-only connection to the SQLite database (mode=ro URI), closed by the caller."""
+    return sqlite3.connect(f"file:{Path(db_path)}?mode=ro", uri=True)
+
+
 def _migrate_category_validity(conn: sqlite3.Connection) -> None:
     """Add valid_from/valid_to to category on older databases (idempotent)."""
     columns = {row[1] for row in conn.execute("PRAGMA table_info(category)").fetchall()}

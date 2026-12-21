@@ -1078,3 +1078,22 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - T10.1 (revue de code, En cours → En revue) sur feu vert ; puis T9.3 ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-18 — Séance 57 : T10.1 revue de code — rapport + factorisations appliquées (implémentation)
+
+### Actions réalisées
+- **T10.1 passée « En cours »** (séance 56) puis revue effectuée : scan AST (docstrings, code mort, duplications) + lecture de `src/`, `app.py`, `tests/` (~7 900 lignes). Rapport consigné dans `docs/tasks/T10.1_revue_de_code.md`.
+- **Correctifs 1–5 appliqués** (feu vert utilisateur) : (1) `pipeline.run_step0` supprimé (code mort) ; (2) `clients.py::mistral_client` factory mémoïsé unique (analysis/ocr/agent ; alias `_client` conservé pour les tests) — la voie OCR hérite du cache ; (3) `journal.append_log` unique pour les 5 helpers de log, sémantique « ne lève jamais » unifiée ; (4) `app.py` : `query_ro()` unique, `connect_ro` dans `db/connection.py`, requête Querying exécutée une seule fois ; (5) docstrings des 4 fermetures d'`app.py` + `import pandas` en tête. Proposition 6 (blocs confirmation Administration) non retenue.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **195 tests passent**, 0 docstring manquante, 0 référence à `run_step0`. Commit local (push sur instruction). Kanban T10.1 → « En revue ».
+
+### Décisions clés
+- Logs : sémantique unifiée « ne lève jamais » (OSError avalé partout) ; `_log_query` écrit Q et A sur deux lignes horodatées.
+- `connect_ro` centralisé dans `db/connection.py` (un seul pattern de connexion).
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Validation utilisateur T10.1 (« En revue » → « Terminé ») ; puis T9.3 (volet Category Tree) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.

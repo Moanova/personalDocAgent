@@ -129,20 +129,6 @@ def acquire(
     return results
 
 
-def run_step0(config_dir: Path, base: Path) -> list[AcquisitionResult]:
-    """Run step 0 acquisition over every allowed root of the configuration."""
-    config = load_config(Path(config_dir))
-    init_db(base)
-    conn = connect(base)
-    try:
-        results = []
-        for root in config.perimeter.allowed_roots:
-            results.extend(acquire(config, Path(root), conn))
-    finally:
-        conn.close()
-    return results
-
-
 def write_record(conn: sqlite3.Connection, doc_id: int, record: AnalysisRecord) -> WriteResult:
     """Step 4: write the full record of an analyzed document (idempotent child rows)."""
     row = conn.execute(

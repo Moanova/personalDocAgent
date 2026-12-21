@@ -11,10 +11,11 @@
 import hashlib
 import os
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
+
+from .journal import append_log
 
 DEFAULT_CONFIG_LOG = Path("data") / "config_usage.log"
 CONFIG_ENV_VAR = "PERSONALDOCAGENT_CONFIG"
@@ -101,13 +102,9 @@ def log_config_usage(directory: Path, journal: Path = DEFAULT_CONFIG_LOG) -> Non
     """
     try:
         directory = Path(directory).resolve()
-        journal = Path(journal)
-        journal.parent.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         files = sorted(directory.glob("*.yaml")) if directory.is_dir() else []
         entries = [f"{p.name}:{hashlib.sha256(p.read_bytes()).hexdigest()[:16]}" for p in files]
-        with journal.open("a", encoding="utf-8") as f:
-            f.write(f"{stamp} | config={directory} | {' '.join(entries) or '<no yaml file>'}\n")
+        append_log(journal, f"config={directory} | {' '.join(entries) or '<no yaml file>'}")
     except OSError:
         pass
 
