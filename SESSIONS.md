@@ -1201,3 +1201,21 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Blocages
 - Aucun.
+
+---
+
+## 2026-12-18 — Séance 63 : validation T9.3 et T10.1 (→ Terminé) + push dev (gestion de projet)
+
+### Actions réalisées
+- **Kanban** : T9.3 et T10.1 passées de « En revue » à **« Terminé »** (validation utilisateur séance 62) ; dates consignées dans les fiches. Colonne « En revue » vide. Reste en « À faire » : T8.5 (reclassification unitaire — nouvelle fonctionnalité).
+- **Push `dev`** (instruction explicite) : envoi des derniers commits locaux (`663a20a`, `0b5aa6d`, `cd0d1cc`, `23fe70d`, `5a2229b`, `fc373ce`).
+- **Vérifications** : `pyflakes src app.py` clean, **197 tests passent**.
+
+### Décisions clés
+- Projet quasiment terminé hors T8.5 (en conception).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Conception T8.5 (reclassification unitaire) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur (le merge reste à sa charge).
