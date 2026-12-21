@@ -715,9 +715,8 @@ def main() -> None:
 
     with tab_tree:
         st.markdown(
-            '<style>div[data-testid="stExpander"]{border:none !important;box-shadow:none !important;}'
-            'div[data-testid="stExpander"] summary, div[data-testid="stExpander"] [data-testid="stExpanderToggle"]'
-            "{border:none !important;}</style>",
+            '<style>div[data-testid="stExpander"] details, div[data-testid="stExpander"] summary'
+            "{border:none !important;box-shadow:none !important;outline:none !important;}</style>",
             unsafe_allow_html=True,
         )
         st.subheader("Category Tree")

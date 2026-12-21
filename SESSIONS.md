@@ -1170,3 +1170,17 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Retest utilisateur T9.3 ; validation T9.3/T10.1 → « Terminé » ; conception T8.5 ; push `dev` + PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-18 — Séance 62 : retour T9.3 (cadres) — sélecteur CSS corrigé (validation)
+
+### Actions réalisées
+- **Cadres des catégories toujours visibles** : cause racine trouvée dans le frontend Streamlit 1.68 — le cadre est porté par le `details` interne de l'expander (`hasBorder` → `borderStyle/Width/Color`) et le filet par le `summary`, pas par `div[data-testid="stExpander"]`. CSS corrigé : `div[data-testid="stExpander"] details, summary { border:none !important; box-shadow:none !important; outline:none !important; }`.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **197 tests passent**. Commit local (push sur instruction explicite).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Retest visuel T9.3 ; validation T9.3/T10.1 → « Terminé » ; conception T8.5 ; push `dev` + PR `dev` → `main` (CI) sur instruction explicite.
