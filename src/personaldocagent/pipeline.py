@@ -109,7 +109,7 @@ def acquire(
     journal: Path = DEFAULT_REJECTION_LOG,
     ocr_convert: Callable[[Path], AcquisitionResult] | None = None,
 ) -> list[AcquisitionResult]:
-    """Step 0 acquisition over an allowed root: checks, route dispatch, rejections journalled."""
+    """Step 0 acquisition over an allowed root: checks, route dispatch, rejections logged."""
     if ocr_convert is None:
         ocr_convert = lambda path: ocr.convert(path, config.agents)
     results = []

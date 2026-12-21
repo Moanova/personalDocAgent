@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         duplicates = sum(1 for r in results if not r.written and r.reason == "duplicate")
         print(f"Step 0 acquisition: {len(results)} document(s) acquired")
         print(f"Step 1 persistence: {written} written, {duplicates} duplicate(s)")
-        print(f"Rejections journalled in {DEFAULT_REJECTION_LOG}")
+        print(f"Rejections logged in {DEFAULT_REJECTION_LOG}")
         if args.analyze:
             records = analyze_base(args.config, args.base, with_issuers=True, persist=True)
             print(f"Step 2 analysis: {len(records)} analyzed")
