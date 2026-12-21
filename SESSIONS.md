@@ -1184,3 +1184,20 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Retest visuel T9.3 ; validation T9.3/T10.1 → « Terminé » ; conception T8.5 ; push `dev` + PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-18 — Séance 62 : alignements documentaires avant merge dev→main (re-documentation)
+
+### Actions réalisées
+- **README.md / README.en.md** (ligne `ui`) : onglets de l'UI mis à jour — Administration / Operations / Conversation / Querying / **Category Tree** (arborescence des catégories actives, compteurs cumulatifs au classement courant, documents aux feuilles). La ligne était obsolète depuis T9.2 (anciens noms « Base & config », « Opérations », « Interrogation », reset-query déplacé).
+- **docs/conception/conception.md** §8 P1 : « mode interrogation à quatre outils » → « cinq outils (T7.6 : `forget_document` ajouté) ».
+- **docs/projet/kanban.md** (description EPIC E7) : « 4 outils en lecture seule » → « 4 outils en lecture seule + 1 outil à effet de bord (`forget_document`, T7.6) », outil ajouté à la liste.
+- Aucun autre écart trouvé (scan « Base & config », « quatre outils », onglets UI) ; kanban, fiches, `plan_tests.md`, SESSIONS.md déjà à jour.
+- **Vérifications** : `pyflakes src app.py` clean, **197 tests passent** (docs seuls modifiés). Commit local (push sur instruction explicite).
+
+### État avant merge
+- T9.3 et T10.1 en « En revue » (à valider → « Terminé » avant merge) ; T8.5 « À faire » ; PR `dev` → `main` (CI) sur instruction explicite.
+
+### Blocages
+- Aucun.
