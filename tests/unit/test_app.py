@@ -346,6 +346,78 @@ def test_consume_chat_question_is_idempotent():
     assert consume_chat_question(state, "Q3", "running") is False
 
 
+def test_category_tree_nested_counts_and_roots(tmp_path):
+    """TU-119 (T9.3) : category_tree — nested tree from the category table, sorted by label;
+    count = documents at the current classification only (valid_to IS NULL); inactive category
+    excluded and its child promoted to root; missing base -> []."""
+    from personaldocagent.db.connection import init_db
+
+    from app import category_tree
+
+    base = tmp_path / "t.db"
+    assert category_tree(base) == []
+    init_db(base)
+    assert category_tree(base) == []
+    conn = sqlite3.connect(base)
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (1, NULL, 'Finance', 0, 1)")
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (2, 1, 'Banque', 1, 1)")
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (3, 1, 'Factures', 1, 1)")
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (4, NULL, 'Archives', 0, 0)")
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (5, 4, 'Old', 1, 1)")
+    conn.execute(
+        "INSERT INTO document (doc_id, dc_title, source_file, date_added, status) VALUES"
+        " (1, 'Releve', '/tmp/a.pdf', '2026-01-01', 'active'),"
+        " (2, 'Facture', '/tmp/b.pdf', '2026-01-02', 'active')"
+    )
+    conn.execute(
+        "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
+        " VALUES (1, 2, 1, '2026-01-01', NULL), (2, 2, 1, '2026-01-02', NULL), (2, 3, 0, '2026-01-01', '2026-01-02')"
+    )
+    conn.commit()
+    conn.close()
+    tree = category_tree(base)
+    assert [n["label"] for n in tree] == ["Finance", "Old"]
+    finance = tree[0]
+    assert finance["count"] == 0 and [c["label"] for c in finance["children"]] == ["Banque", "Factures"]
+    banque = finance["children"][0]
+    assert banque["count"] == 2
+    assert banque["children"] == []
+    factures = finance["children"][1]
+    assert factures["count"] == 0
+    old = tree[1]
+    assert old["count"] == 0 and old["children"] == []
+
+
+def test_documents_in_category_current_classification_only(tmp_path):
+    """TU-120 (T9.3) : documents_in_category — (doc_id, title) of the current classification
+    (valid_to IS NULL) ordered by doc_id; closed classifications excluded; title fallback
+    '(no title)'; missing base -> []."""
+    from personaldocagent.db.connection import init_db
+
+    from app import documents_in_category
+
+    base = tmp_path / "t.db"
+    assert documents_in_category(base, 1) == []
+    init_db(base)
+    conn = sqlite3.connect(base)
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (1, NULL, 'Finance', 0, 1)")
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (2, NULL, 'Old', 0, 1)")
+    conn.execute(
+        "INSERT INTO document (doc_id, dc_title, source_file, date_added, status) VALUES"
+        " (2, 'Facture', '/tmp/b.pdf', '2026-01-02', 'active'),"
+        " (1, NULL, '/tmp/a.pdf', '2026-01-01', 'active')"
+    )
+    conn.execute(
+        "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
+        " VALUES (1, 1, 1, '2026-01-01', NULL), (2, 1, 1, '2026-01-02', '2026-01-03'), (2, 2, 1, '2026-01-03', NULL)"
+    )
+    conn.commit()
+    conn.close()
+    assert documents_in_category(base, 1) == [(1, "(no title)")]
+    assert documents_in_category(base, 2) == [(2, "Facture")]
+    assert documents_in_category(base, 99) == []
+
+
 def test_wait_thread_uses_inline_status_widget():
     """TU-108 (T9.2, C.3): while running, _wait_thread shows an inline st.status (state="running",
     elapsed seconds, no percentage) and reruns; once done it shows state="complete" (or

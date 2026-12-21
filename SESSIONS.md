@@ -1133,3 +1133,22 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Validation T10.1 → « Terminé » ; conception T8.5 ou implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-18 — Séance 60 : T9.3 implémentée (volet « Category Tree ») (implémentation)
+
+### Actions réalisées
+- **T9.3 passée « En cours »** (dépendance T9.2 Terminé) ; conception déjà actée (séance 51) — aucune autre décision nécessaire, onglet placé juste après « Querying » (confirmé).
+- **Implémentation dans `app.py`** : helpers purs `category_tree(base)` (arbre imbriqué depuis `category` actives, trié par libellé, compteurs au classement courant `valid_to IS NULL`, catégorie inactive exclue avec promotion de l'enfant en racine) et `documents_in_category(base, category_id)` (classement courant, trié par doc_id), tous deux via `query_ro` ; nouvel onglet « **Category Tree** » après « Querying » : `st.expander` imbriqués « label (N) », les feuilles listent « doc_id — title ».
+- **Tests** : TU-119 (`category_tree`) + TU-120 (`documents_in_category`) dans `tests/unit/test_app.py` + `tests/plan_tests.md`.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **197 tests passent**, scan AST : 0 docstring manquante. Commit local (pas de push demandé). Kanban T9.3 → « En revue ».
+
+### Décisions clés
+- Rendu 100 % natif (expanders imbriqués) ; compteurs et listes au classement courant uniquement (cohérent T7.5/T8.2).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Validation utilisateur T9.3 et T10.1 (« En revue » → « Terminé ») ; conception T8.5 (reclassification unitaire) ; push `dev` et PR `dev` → `main` (CI) sur instruction explicite.

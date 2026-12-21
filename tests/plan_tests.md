@@ -231,3 +231,8 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
 | TU-118 | T10.1 (fix doublon chat, séance 57) | `chat_new_messages` : delta par identité d'objets (robuste à l'insert du system prompt en index 0), system et écho user de la question exclus — couvre historique frais et historique existant | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-119 | T9.3 | `category_tree` : arbre imbriqué depuis `category` (actives), trié par libellé ; compteurs au classement courant uniquement ; catégorie inactive exclue (enfant promu racine) ; base absente → [] | `tests/unit/test_app.py` |
+| TU-120 | T9.3 | `documents_in_category` : (doc_id, title) du classement courant (`valid_to IS NULL`), triés par doc_id ; classements clôturés exclus ; base absente → [] | `tests/unit/test_app.py` |

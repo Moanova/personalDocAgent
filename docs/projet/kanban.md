@@ -150,7 +150,6 @@ Revue transversale de la base de code (`src/personaldocagent/`, `app.py`, `tests
 
 ## À faire
 T8.5
-T9.3
 
 
 ## En cours
@@ -158,6 +157,7 @@ T9.3
 
 ## En revue
 T10.1
+T9.3
 
 
 ## Terminé

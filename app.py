@@ -182,6 +182,58 @@ def document_options(base: Path) -> list[tuple[int, str]]:
         return []
 
 
+def category_tree(base: Path) -> list[dict]:
+    """Active categories of the base as a nested tree: [{id, label, count, children: [...]}],
+    sorted by label at each level. count = documents at the current classification
+    (document_category.valid_to IS NULL). A node whose parent is inactive becomes a root.
+    Missing/unreadable base -> []."""
+    base = Path(base)
+    if not base.is_file():
+        return []
+    try:
+        rows = query_ro(
+            base,
+            """
+            SELECT c.category_id, c.parent_id, c.label,
+                   (SELECT COUNT(*) FROM document_category dc
+                    WHERE dc.category_id = c.category_id AND dc.valid_to IS NULL) AS n
+            FROM category c WHERE c.active = 1 ORDER BY c.label
+            """,
+        )
+    except sqlite3.Error:
+        return []
+    nodes = {r[0]: {"id": r[0], "label": r[2], "count": r[3], "children": []} for r in rows}
+    roots = []
+    for r in rows:
+        if r[1] is None or r[1] not in nodes:
+            roots.append(nodes[r[0]])
+        else:
+            nodes[r[1]]["children"].append(nodes[r[0]])
+    return roots
+
+
+def documents_in_category(base: Path, category_id: int) -> list[tuple[int, str]]:
+    """Documents currently classified in the category (valid_to IS NULL) as (doc_id, title),
+    ordered by doc_id. Missing/unreadable base -> []."""
+    base = Path(base)
+    if not base.is_file():
+        return []
+    try:
+        rows = query_ro(
+            base,
+            """
+            SELECT d.doc_id, d.dc_title FROM document d
+            JOIN document_category dc ON dc.doc_id = d.doc_id AND dc.valid_to IS NULL
+            WHERE dc.category_id = ?
+            ORDER BY d.doc_id
+            """,
+            (category_id,),
+        )
+        return [(r[0], r[1] or "(no title)") for r in rows]
+    except sqlite3.Error:
+        return []
+
+
 def with_blank_option(options) -> list:
     """Prepend an explicit empty choice ("") so a picker can be set back to blank and STAY
     blank (a selectbox with index=None/placeholder does not keep a cleared state stable:
@@ -379,8 +431,8 @@ def main() -> None:
         st.error(str(exc))
         st.stop()
 
-    tab_admin, tab_ops, tab_query, tab_queries = st.tabs(
-        ["Administration", "Operations", "Conversation", "Querying"]
+    tab_admin, tab_ops, tab_query, tab_queries, tab_tree = st.tabs(
+        ["Administration", "Operations", "Conversation", "Querying", "Category Tree"]
     )
 
     with tab_admin:
@@ -650,6 +702,30 @@ def main() -> None:
                 conn.close()
             df = pd.DataFrame(rows, columns=selected["columns"] if len(selected["columns"]) == len(col_names) else col_names)
             st.dataframe(df, width="stretch", hide_index=True)
+
+    with tab_tree:
+        st.subheader("Category Tree")
+        tree = category_tree(base)
+        if not tree:
+            st.info("No active category. Initialize the database and load the category tree first.")
+        else:
+
+            def render_nodes(nodes) -> None:
+                """Render the category tree as nested expanders; leaves list their documents."""
+                for node in nodes:
+                    label = f"{node['label']} ({node['count']})"
+                    with st.expander(label):
+                        if node["children"]:
+                            render_nodes(node["children"])
+                        else:
+                            docs = documents_in_category(base, node["id"])
+                            if docs:
+                                for doc_id, title in docs:
+                                    st.write(f"{doc_id} — {title}")
+                            else:
+                                st.write("No document in this category.")
+
+            render_nodes(tree)
 
 
 if __name__ == "__main__":
