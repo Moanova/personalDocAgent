@@ -314,6 +314,28 @@ def test_with_blank_option():
     assert not with_blank_option(["a"])[0]
 
 
+def test_consume_chat_question_is_idempotent():
+    """TU-117 (T9.2, retours v6 point 1) : consume_chat_question — a submitted question is
+    consumed exactly once even if re-delivered on the next rerun (st.chat_input value survives
+    a same-run st.rerun()), even when the job already finished (status done) ; the marker is
+    cleared when an empty question is seen, so the next real submission is consumed again ;
+    a running job blocks consumption."""
+    from app import consume_chat_question
+
+    state = {}
+    assert consume_chat_question(state, "Q1", None) is True
+    assert state["chat_consumed"] is True
+    assert consume_chat_question(state, "Q1", "running") is False
+    assert consume_chat_question(state, "Q1", "done") is False
+    assert consume_chat_question(state, "", "done") is False
+    assert "chat_consumed" not in state
+    assert consume_chat_question(state, "Q2", None) is True
+    assert consume_chat_question(state, "Q2", "done") is False
+    assert consume_chat_question(state, "", None) is False
+    assert "chat_consumed" not in state
+    assert consume_chat_question(state, "Q3", "running") is False
+
+
 def test_wait_thread_uses_inline_status_widget():
     """TU-108 (T9.2, C.3): while running, _wait_thread shows an inline st.status (state="running",
     elapsed seconds, no percentage) and reruns; once done it shows state="complete" (or

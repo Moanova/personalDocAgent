@@ -223,3 +223,7 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
 | TU-116 | T9.2 (retours v5, point 2) | `new_session_messages` : l'écho user leading ré-ajouté par `ask()` est écarté (déjà affiché à la soumission) ; messages tool/assistant conservés | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-117 | T9.2 (retours v6, point 1) | `consume_chat_question` : consommation idempotente d'une soumission chat_input (valeur re-livrée au rerun) — même si le job est déjà terminé ; marqueur levé à la soumission suivante | `tests/unit/test_app.py` |

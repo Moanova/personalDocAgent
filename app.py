@@ -204,6 +204,20 @@ def with_blank_option(options) -> list:
     return [""] + list(options)
 
 
+def consume_chat_question(state, question, job_status) -> bool:
+    """Decide whether a chat_input submission must be consumed (pure, testable with any
+    mutable mapping). A submitted value is re-delivered on the rerun triggered in the same run
+    (st.rerun() in _wait_thread), so a consumed marker makes the consumption idempotent; the
+    marker is cleared as soon as an empty question is seen again. A running job also blocks."""
+    if not question:
+        state.pop("chat_consumed", None)
+        return False
+    if state.get("chat_consumed") or job_status == "running":
+        return False
+    state["chat_consumed"] = True
+    return True
+
+
 def new_session_messages(new_messages: list) -> list:
     """Messages appended by ask() minus the leading user echo: ask() re-appends the user
     question, but the session history already contains it (displayed immediately on submit)."""
@@ -593,7 +607,7 @@ def main() -> None:
             with st.chat_message(m["role"]):
                 st.markdown(m["content"])
         question = st.chat_input("What would you like to do or know?")
-        if question and JOB_STATE.get("chat", {}).get("status") != "running":
+        if consume_chat_question(st.session_state, question, JOB_STATE.get("chat", {}).get("status")):
             session_history.append({"role": "user", "content": question})
             agents = load_config(config_dir).agents
             snapshot = list(session_history)

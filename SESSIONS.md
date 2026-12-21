@@ -1043,3 +1043,20 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Retest utilisateur des 3 correctifs (T9.2 « En revue » → « Terminé » si validé) ; revue T7.4/T7.6/T9.1 ; implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-18 — Séance 55 : retour UI v6 (T9.2) — doublon du premier message chat (validation)
+
+### Actions réalisées
+- **Diagnostic du doublon du premier message utilisateur** (constaté 1 fois sur 2, absent après relance) : cause racine **côté implémentation**, pas côté chunks LLM — la valeur soumise à `st.chat_input` est re-livrée au rerun suivant quand le script appelle `st.rerun()` dans le même run que la soumission (`_wait_thread` le fait à chaque polling). Si le job agent est déjà terminé à ce run (réponse rapide), la question re-livrée était consommée une 2ᵉ fois → message user dupliqué. Le hasard venait de la latence de la réponse, pas du contenu LLM. **Fix** : `consume_chat_question` (marqueur `chat_consumed` idempotent) — **TU-117**.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **195 tests passent**. Commit local (push sur instruction explicite).
+
+### Décisions clés
+- Consommation idempotente de la soumission chat (marqueur de session), le statut du job ne suffisant pas (course fin-du-job/rerun).
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Retest utilisateur (T9.2 « En revue » → « Terminé » si validé) ; revue T7.4/T7.6/T9.1 ; implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
