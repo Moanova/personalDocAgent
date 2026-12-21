@@ -204,6 +204,14 @@ def with_blank_option(options) -> list:
     return [""] + list(options)
 
 
+def new_session_messages(new_messages: list) -> list:
+    """Messages appended by ask() minus the leading user echo: ask() re-appends the user
+    question, but the session history already contains it (displayed immediately on submit)."""
+    if new_messages and new_messages[0].get("role") == "user":
+        return list(new_messages[1:])
+    return list(new_messages)
+
+
 def visible_messages(history: list) -> list[dict]:
     """Chat messages to display: user/assistant roles with non-empty content. Assistant messages
     carrying only tool_calls (content None/empty) and tool results are hidden (no empty bubbles)."""
@@ -246,11 +254,12 @@ def resolve_dialog_choice(state, flag: str) -> str:
     """Resolve the outcome of a confirmation dialog (pure, testable with any mutable mapping).
 
     While state["confirm"] == flag the dialog is open and no choice is pending (""). Once a
-    dialog button has stored the choice in state["dialog_choice"] and cleared the flag,
-    returns "confirm"/"cancel" exactly once, then "" again."""
+    dialog button has stored the choice under a per-flag key and cleared the flag, returns
+    "confirm"/"cancel" exactly once, then "" again. The key is per-flag so that the first
+    _confirm_dialog call of the script never consumes another dialog's pending choice."""
     if state.get("confirm") == flag:
         return ""
-    return state.pop("dialog_choice", "")
+    return state.pop(f"dialog_choice_{flag}", "")
 
 
 def _confirm_dialog(st, flag: str, title: str, body: str) -> str:
@@ -266,11 +275,11 @@ def _confirm_dialog(st, flag: str, title: str, body: str) -> str:
             st.write(body)
             c1, c2 = st.columns(2)
             if c1.button("Confirm", width=250):
-                st.session_state["dialog_choice"] = "confirm"
+                st.session_state[f"dialog_choice_{flag}"] = "confirm"
                 st.session_state.pop("confirm", None)
                 st.rerun()
             if c2.button("Cancel", width=250):
-                st.session_state["dialog_choice"] = "cancel"
+                st.session_state[f"dialog_choice_{flag}"] = "cancel"
                 st.session_state.pop("confirm", None)
                 st.rerun()
 
@@ -572,6 +581,11 @@ def main() -> None:
                 conn.close()
 
     with tab_query:
+        st.markdown(
+            '<style>div[data-testid="stChatInput"]{position:sticky;bottom:0;'
+            "background:var(--background-color);padding:0.5rem 0;z-index:10;}</style>",
+            unsafe_allow_html=True,
+        )
         if "chat_history" not in st.session_state:
             st.session_state["chat_history"] = []
         session_history = st.session_state["chat_history"]
@@ -603,7 +617,7 @@ def main() -> None:
             JOB_STATE.pop("chat", None)
             st.error(chat_error)
         elif chat_result is not None:
-            session_history.extend(chat_result["new_messages"])
+            session_history.extend(new_session_messages(chat_result["new_messages"]))
             JOB_STATE.pop("chat", None)
             st.rerun()
 

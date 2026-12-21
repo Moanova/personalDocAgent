@@ -219,3 +219,7 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
 | TU-115 | T9.2 (retours v4, point 2) | `with_blank_option` : valeur vide explicite prépendue aux options des selectbox (remise à blanc stable) ; "" falsy (gardes conservées) | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-116 | T9.2 (retours v5, point 2) | `new_session_messages` : l'écho user leading ré-ajouté par `ask()` est écarté (déjà affiché à la soumission) ; messages tool/assistant conservés | `tests/unit/test_app.py` |

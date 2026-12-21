@@ -256,28 +256,51 @@ def test_job_state_lives_in_imported_module():
 
 
 def test_resolve_dialog_choice():
-    """TU-114 (T9.2, retours v3 points 2/4) : resolve_dialog_choice — dialog open
-    (state["confirm"] == flag) -> "" ; once a dialog button stored the choice and cleared the
-    flag, the choice ("confirm"/"cancel") is returned exactly once, then "" ; no cross-talk
-    between flags."""
+    """TU-114 (T9.2, retours v3 points 2/4, v5 point 1) : resolve_dialog_choice — dialog open
+    (state["confirm"] == flag) -> "" ; once a dialog button stored the choice under the per-flag
+    key and cleared the flag, the choice ("confirm"/"cancel") is returned exactly once, then "" ;
+    no cross-talk between flags (a pending choice for one flag is NOT consumed by another
+    flag's _confirm_dialog call)."""
     from app import resolve_dialog_choice
 
     state = {}
     assert resolve_dialog_choice(state, "init-db") == ""
     state["confirm"] = "init-db"
     assert resolve_dialog_choice(state, "init-db") == ""
-    state["dialog_choice"] = "confirm"
+    state["dialog_choice_init-db"] = "confirm"
     state.pop("confirm")
     assert resolve_dialog_choice(state, "init-db") == "confirm"
     assert resolve_dialog_choice(state, "init-db") == ""
     state["confirm"] = "reset-query"
-    state["dialog_choice"] = "cancel"
+    state["dialog_choice_reset-query"] = "cancel"
     state.pop("confirm")
     assert resolve_dialog_choice(state, "reset-query") == "cancel"
     assert resolve_dialog_choice(state, "reset-query") == ""
-    state["dialog_choice"] = "confirm"
+    state["dialog_choice_load-tree"] = "confirm"
+    assert resolve_dialog_choice(state, "init-db") == ""
+    assert resolve_dialog_choice(state, "reset-query") == ""
     assert resolve_dialog_choice(state, "load-tree") == "confirm"
     assert resolve_dialog_choice(state, "load-tree") == ""
+
+
+def test_new_session_messages_drops_leading_user_echo():
+    """TU-116 (T9.2, retours v5 point 2) : new_session_messages — ask() re-appends the user
+    question as the first new message, but the session history already contains it (displayed
+    on submit) ; the leading user echo is dropped, tool/assistant messages are kept ; empty or
+    non-user-leading input is returned as a list unchanged."""
+    from app import new_session_messages
+
+    ask_tail = [
+        {"role": "user", "content": "How many invoices?"},
+        {"role": "assistant", "content": None, "tool_calls": [{"id": "1"}]},
+        {"role": "tool", "tool_call_id": "1", "content": "3 rows"},
+        {"role": "assistant", "content": "There are 3 invoices."},
+    ]
+    assert new_session_messages(ask_tail) == ask_tail[1:]
+    assert new_session_messages([]) == []
+    assert new_session_messages([{"role": "assistant", "content": "hi"}]) == [
+        {"role": "assistant", "content": "hi"}
+    ]
 
 
 def test_with_blank_option():

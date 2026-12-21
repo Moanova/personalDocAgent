@@ -1022,3 +1022,24 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Retest utilisateur des 3 correctifs (T9.2 « En revue » → « Terminé » si validé) ; revue T7.4/T7.6/T9.1 ; implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-18 — Séance 54 : retours de test UI v5 (T9.2) — 3 correctifs (validation)
+
+### Actions réalisées
+- **Retours v5 (3 points) enregistrés dans la fiche T9.2** et traités dans `app.py` :
+  1. **Dialogue load-tree « branché » sur init-db** : cause racine — `resolve_dialog_choice` popait la clé globale `dialog_choice` sur le premier appel dont le flag ne correspondait pas → consommation croisée. Fix : clé **par flag** (`dialog_choice_<flag}`) ; TU-114 réécrit (test de non-interférence entre flags).
+  2. **Message utilisateur en double** : `ask()` ré-ajoute le message `user` dans l'historique ; le code l'ajoutait aussi à la soumission. Fix : helper pur `new_session_messages` (écho user leading écarté) — **TU-116**.
+  3. **(Optionnel) Saisie chat toujours visible** : CSS `position: sticky; bottom: 0` sur `div[data-testid="stChatInput"]` dans le volet Conversation (best-effort).
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **194 tests passent** (193 + TU-116). Commit local (push sur instruction explicite).
+
+### Décisions clés
+- Clé de choix de dialogue par flag (pas de clé globale) : un dialogue en attente ne peut plus être consommé par un autre gestionnaire.
+- Le doublon venait de la responsabilité partagée de l'ajout du message user (UI + `ask()`) ; l'écho est désormais écarté côté UI.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Retest utilisateur des 3 correctifs (T9.2 « En revue » → « Terminé » si validé) ; revue T7.4/T7.6/T9.1 ; implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
