@@ -1000,3 +1000,25 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Retest utilisateur des 7 correctifs (T9.2 « En revue » → « Terminé » si validé) ; revue T7.4/T7.6/T9.1 ; implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-18 — Séance 53 : retours de test UI v4 (T9.2) — 3 effets de bord corrigés (validation)
+
+### Actions réalisées
+- **Retours v4 (3 points) enregistrés dans la fiche T9.2** et traités dans `app.py` :
+  1. **Messages d'info absents après confirmation** (Administration/Database) : cause racine — `st.rerun()` juste après `st.success(...)` efface le run courant (tout élément rendu avant un `st.rerun()` est écarté). Fix : suppression des `st.rerun()` post-confirm/cancel (init-db, reset-query, load-tree, forget) ; le flag étant levé par le dialogue, aucun rerun n'est nécessaire.
+  2. **Selectbox From/To et Document-to-forget qui se re-remplissent après remise à blanc** : l'état « effacé » d'une selectbox `index=None` n'est pas stable. Fix : valeur vide explicite prépendue via helper pur `with_blank_option` (`[""] + options`, `index=0`) — **TU-115** ; `""` falsy → gardes de boutons conservées.
+  3. **Chat : saisie déplacée sous la réponse** : restructuration — message user ajouté à l'historique (affichage immédiat au-dessus de la saisie après rerun), `ask()` lancée en **thread** (`JOB_STATE["chat"]`, statut « Agent running... (Xs) » via `_wait_thread`), puis réinjection des nouveaux messages + `st.rerun()` en fin de réponse : la conversation reste au-dessus de la zone de saisie, en bas du volet Conversation (option B retenue ; option A — chat input hors onglet épinglé — écartée car visible dans tous les volets).
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **193 tests passent** (192 + TU-115). Commit local (push sur instruction explicite).
+
+### Décisions clés
+- Suppression des `st.rerun()` post-confirmation : le dialogue se ferme via le flag levé dans le fragment, pas besoin de rerun — et le rerun aurait effacé le message de succès.
+- Valeur vide explicite (`""`) plutôt que `index=None` pour les pickers : remise à blanc stable.
+- Chat : pattern thread + rerun (cohérent avec pipeline/review) ; compromis acté — saisie en bas du volet Conversation mais non collée au bas de la fenêtre.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Retest utilisateur des 3 correctifs (T9.2 « En revue » → « Terminé » si validé) ; revue T7.4/T7.6/T9.1 ; implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.

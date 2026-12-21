@@ -215,3 +215,7 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
 | TU-114 | T9.2 (retours v3, points 2/4) | `resolve_dialog_choice` : dialogue ouvert (confirm == flag) → "" ; après clic sur un bouton (choix stocké, flag levé), le choix est retourné une seule fois puis "" ; pas d'interférence entre flags | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-115 | T9.2 (retours v4, point 2) | `with_blank_option` : valeur vide explicite prépendue aux options des selectbox (remise à blanc stable) ; "" falsy (gardes conservées) | `tests/unit/test_app.py` |

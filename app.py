@@ -197,6 +197,13 @@ def document_options(base: Path) -> list[tuple[int, str]]:
         return []
 
 
+def with_blank_option(options) -> list:
+    """Prepend an explicit empty choice ("") so a picker can be set back to blank and STAY
+    blank (a selectbox with index=None/placeholder does not keep a cleared state stable:
+    clearing reverts to the previous value). "" is falsy, so existing truthiness guards hold."""
+    return [""] + list(options)
+
+
 def visible_messages(history: list) -> list[dict]:
     """Chat messages to display: user/assistant roles with non-empty content. Assistant messages
     carrying only tool_calls (content None/empty) and tool results are hidden (no empty bubbles)."""
@@ -375,9 +382,6 @@ def main() -> None:
         if choice == "confirm":
             init_db(base)
             st.success(f"Database initialized: {base}")
-            st.rerun()
-        elif choice == "cancel":
-            st.rerun()
 
         if st.button("Reset Context Memory", width=250):
             st.session_state["confirm"] = "reset-query"
@@ -389,9 +393,6 @@ def main() -> None:
             reset_context_memory()
             st.session_state.pop("chat_history", None)
             st.success("Conversation memory cleared.")
-            st.rerun()
-        elif choice == "cancel":
-            st.rerun()
 
         if st.button("Load the Application's Category Tree", width=250):
             if tree_loaded(base):
@@ -406,9 +407,6 @@ def main() -> None:
         if choice == "confirm":
             n = load_category_tree(config_dir, base)
             st.success(f"{n} categories loaded")
-            st.rerun()
-        elif choice == "cancel":
-            st.rerun()
 
         st.divider()
         st.subheader("Configuration")
@@ -498,16 +496,12 @@ def main() -> None:
         st.subheader("Reclassify")
         labels = active_category_labels(base)
         from_label = (
-            st.selectbox(
-                "From", labels, index=None, placeholder="Select a category", help="Source category (type to filter)"
-            )
+            st.selectbox("From", with_blank_option(labels), index=0, help="Source category (type to filter)")
             if labels
             else None
         )
         to_label = (
-            st.selectbox(
-                "To", labels, index=None, placeholder="Select a category", help="Target category (type to filter)"
-            )
+            st.selectbox("To", with_blank_option(labels), index=0, help="Target category (type to filter)")
             if labels
             else None
         )
@@ -546,9 +540,8 @@ def main() -> None:
         choice = (
             st.selectbox(
                 "Document to forget",
-                list(label_to_id),
-                index=None,
-                placeholder="Select a document",
+                with_blank_option(list(label_to_id)),
+                index=0,
                 help="Documents of the application database (type to filter)",
             )
             if options
@@ -577,9 +570,6 @@ def main() -> None:
                 st.success(f"Document {report['doc_id']} forgotten; source excluded: {report['source_file']}")
             finally:
                 conn.close()
-            st.rerun()
-        elif dialog_choice == "cancel":
-            st.rerun()
 
     with tab_query:
         if "chat_history" not in st.session_state:
@@ -589,27 +579,33 @@ def main() -> None:
             with st.chat_message(m["role"]):
                 st.markdown(m["content"])
         question = st.chat_input("What would you like to do or know?")
-        if question:
-            with st.chat_message("user"):
-                st.markdown(question)
+        if question and JOB_STATE.get("chat", {}).get("status") != "running":
+            session_history.append({"role": "user", "content": question})
             agents = load_config(config_dir).agents
-            conn = connect(base)
-            try:
-                full_history = query_agent.load_history(query_agent.DEFAULT_HISTORY_PATH) + session_history
-                before = len(full_history)
-                with st.spinner("The agent is thinking..."):
+            snapshot = list(session_history)
+
+            def chat_job():
+                conn = connect(base)
+                try:
+                    full_history = query_agent.load_history(query_agent.DEFAULT_HISTORY_PATH) + snapshot
+                    before = len(full_history)
                     answer = query_agent.ask(
                         question, history=full_history, conn=conn, agents=agents, config_dir=config_dir
                     )
-            except Exception as exc:  # noqa: BLE001 - surfaced via st.error
-                st.error(str(exc))
-            else:
-                query_agent.save_history(query_agent.DEFAULT_HISTORY_PATH, full_history)
-                session_history.extend(full_history[before:])
-                with st.chat_message("assistant"):
-                    st.markdown(answer)
-            finally:
-                conn.close()
+                    query_agent.save_history(query_agent.DEFAULT_HISTORY_PATH, full_history)
+                    return {"answer": answer, "new_messages": full_history[before:]}
+                finally:
+                    conn.close()
+
+            run_in_thread("chat", chat_job)
+        chat_result, chat_error = _wait_thread(st, "chat", "Agent")
+        if chat_error is not None:
+            JOB_STATE.pop("chat", None)
+            st.error(chat_error)
+        elif chat_result is not None:
+            session_history.extend(chat_result["new_messages"])
+            JOB_STATE.pop("chat", None)
+            st.rerun()
 
     with tab_queries:
         st.subheader("Predefined Queries")

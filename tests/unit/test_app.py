@@ -280,6 +280,17 @@ def test_resolve_dialog_choice():
     assert resolve_dialog_choice(state, "load-tree") == ""
 
 
+def test_with_blank_option():
+    """TU-115 (T9.2, retours v4 point 2) : with_blank_option prépend une valeur vide explicite
+    ("") afin qu'une selectbox puisse être remise à blanc de façon stable ; "" est falsy, les
+    gardes de truthiness existantes restent valides."""
+    from app import with_blank_option
+
+    assert with_blank_option(["a", "b"]) == ["", "a", "b"]
+    assert with_blank_option([]) == [""]
+    assert not with_blank_option(["a"])[0]
+
+
 def test_wait_thread_uses_inline_status_widget():
     """TU-108 (T9.2, C.3): while running, _wait_thread shows an inline st.status (state="running",
     elapsed seconds, no percentage) and reruns; once done it shows state="complete" (or
