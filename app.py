@@ -203,12 +203,18 @@ def consume_chat_question(state, question, job_status) -> bool:
     return True
 
 
-def new_session_messages(new_messages: list) -> list:
-    """Messages appended by ask() minus the leading user echo: ask() re-appends the user
-    question, but the session history already contains it (displayed immediately on submit)."""
-    if new_messages and new_messages[0].get("role") == "user":
-        return list(new_messages[1:])
-    return list(new_messages)
+def chat_new_messages(full_history: list, prefix_ids: set, question: str) -> list:
+    """Messages added by ask() beyond the pre-call history, by object identity (robust to the
+    system-prompt insert at index 0 that ask() performs on a fresh history, which shifts
+    index-based slices). The system message and the user echo of the submitted question are
+    excluded: the session history already contains the question (displayed on submit)."""
+    return [
+        m
+        for m in full_history
+        if id(m) not in prefix_ids
+        and m.get("role") != "system"
+        and not (m.get("role") == "user" and m.get("content") == question)
+    ]
 
 
 def visible_messages(history: list) -> list[dict]:
@@ -605,12 +611,12 @@ def main() -> None:
                 conn = connect(base)
                 try:
                     full_history = query_agent.load_history(query_agent.DEFAULT_HISTORY_PATH) + snapshot
-                    before = len(full_history)
+                    prefix_ids = {id(m) for m in full_history}
                     answer = query_agent.ask(
                         question, history=full_history, conn=conn, agents=agents, config_dir=config_dir
                     )
                     query_agent.save_history(query_agent.DEFAULT_HISTORY_PATH, full_history)
-                    return {"answer": answer, "new_messages": full_history[before:]}
+                    return {"answer": answer, "new_messages": chat_new_messages(full_history, prefix_ids, question)}
                 finally:
                     conn.close()
 
@@ -620,7 +626,7 @@ def main() -> None:
             JOB_STATE.pop("chat", None)
             st.error(chat_error)
         elif chat_result is not None:
-            session_history.extend(new_session_messages(chat_result["new_messages"]))
+            session_history.extend(chat_result["new_messages"])
             JOB_STATE.pop("chat", None)
             st.rerun()
 

@@ -283,24 +283,34 @@ def test_resolve_dialog_choice():
     assert resolve_dialog_choice(state, "load-tree") == ""
 
 
-def test_new_session_messages_drops_leading_user_echo():
-    """TU-116 (T9.2, retours v5 point 2) : new_session_messages — ask() re-appends the user
-    question as the first new message, but the session history already contains it (displayed
-    on submit) ; the leading user echo is dropped, tool/assistant messages are kept ; empty or
-    non-user-leading input is returned as a list unchanged."""
-    from app import new_session_messages
+def test_chat_new_messages_identity_delta():
+    """TU-118 (T10.1, fix doublon chat) : chat_new_messages — delta by object identity, robust to
+    ask() inserting the system prompt at index 0 on a fresh history (which shifts index-based
+    slices and duplicated the user message) ; the system message and the user echo of the
+    submitted question are excluded."""
+    from app import chat_new_messages
 
-    ask_tail = [
-        {"role": "user", "content": "How many invoices?"},
-        {"role": "assistant", "content": None, "tool_calls": [{"id": "1"}]},
-        {"role": "tool", "tool_call_id": "1", "content": "3 rows"},
-        {"role": "assistant", "content": "There are 3 invoices."},
-    ]
-    assert new_session_messages(ask_tail) == ask_tail[1:]
-    assert new_session_messages([]) == []
-    assert new_session_messages([{"role": "assistant", "content": "hi"}]) == [
-        {"role": "assistant", "content": "hi"}
-    ]
+    question = "How many invoices?"
+    original_user = {"role": "user", "content": question}
+    system = {"role": "system", "content": "sys"}
+    echo_user = {"role": "user", "content": question}
+    assistant = {"role": "assistant", "content": "There are 3 invoices."}
+
+    # fresh history: ask() inserts system at 0 (shifting the original user message)
+    before = [original_user]
+    prefix = {id(m) for m in before}
+    after = [system, original_user, echo_user, assistant]
+    assert chat_new_messages(after, prefix, question) == [assistant]
+
+    # existing history starting with a system message: replaced in place, no shift
+    old_system = {"role": "system", "content": "old"}
+    before2 = [old_system, {"role": "user", "content": "Q1"}, {"role": "assistant", "content": "A1"}]
+    prefix2 = {id(m) for m in before2}
+    echo2 = {"role": "user", "content": question}
+    after2 = [system, before2[1], before2[2], echo2, assistant]
+    assert chat_new_messages(after2, prefix2, question) == [assistant]
+
+    assert chat_new_messages([], set(), question) == []
 
 
 def test_with_blank_option():

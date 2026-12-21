@@ -1097,3 +1097,21 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Validation utilisateur T10.1 (« En revue » → « Terminé ») ; puis T9.3 (volet Category Tree) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-18 — Séance 58 : fix du doublon du premier message chat (T10.1, correctif post-revue)
+
+### Actions réalisées
+- **Diagnostic demandé avant action** : la refactorisation de la séance 57 n'était PAS en cause (seule une docstring ajoutée au bloc chat). Cause racine prouvée par simulation : `ask()` insère le system prompt en index 0 sur un historique disque vide → le delta par index `full_history[before:]` incluait le message user original + l'écho → doublon, uniquement au premier échange d'une exécution fraîche (cohérent avec les constats utilisateur).
+- **Correctif (feu vert)** : delta par identité d'objets — `chat_new_messages(full_history, prefix_ids, question)` dans `app.py` (system et écho user exclus) ; `new_session_messages` supprimé, TU-116 remplacé par **TU-118** (historique frais + historique existant).
+- **Vérifications** : simulation du scénario bugé → session `[user, assistant]` (1 user) ; `py_compile` OK, `pyflakes src app.py` clean, **195 tests passent**. Commit + push `dev` (instruction explicite).
+
+### Décisions clés
+- Le delta « nouveaux messages » ne doit pas être calculé par index (insert du system prompt) mais par identité d'objets.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Validation utilisateur T10.1 (« En revue » → « Terminé ») ; puis T9.3 (volet Category Tree) ; PR `dev` → `main` (CI) sur instruction explicite.
