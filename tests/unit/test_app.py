@@ -346,10 +346,11 @@ def test_consume_chat_question_is_idempotent():
     assert consume_chat_question(state, "Q3", "running") is False
 
 
-def test_category_tree_nested_counts_and_roots(tmp_path):
-    """TU-119 (T9.3) : category_tree — nested tree from the category table, sorted by label;
-    count = documents at the current classification only (valid_to IS NULL); inactive category
-    excluded and its child promoted to root; missing base -> []."""
+def test_category_tree_nested_cumulative_counts_and_roots(tmp_path):
+    """TU-119 (T9.3, revu séance 60) : category_tree — nested tree from the category table,
+    sorted by label; count = documents at the current classification (valid_to IS NULL),
+    CUMULATIVE over descendants (node + children); inactive category excluded and its child
+    promoted to root; missing base -> []."""
     from personaldocagent.db.connection import init_db
 
     from app import category_tree
@@ -367,23 +368,25 @@ def test_category_tree_nested_counts_and_roots(tmp_path):
     conn.execute(
         "INSERT INTO document (doc_id, dc_title, source_file, date_added, status) VALUES"
         " (1, 'Releve', '/tmp/a.pdf', '2026-01-01', 'active'),"
-        " (2, 'Facture', '/tmp/b.pdf', '2026-01-02', 'active')"
+        " (2, 'Facture', '/tmp/b.pdf', '2026-01-02', 'active'),"
+        " (3, 'Perso', '/tmp/c.pdf', '2026-01-03', 'active')"
     )
     conn.execute(
         "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
-        " VALUES (1, 2, 1, '2026-01-01', NULL), (2, 2, 1, '2026-01-02', NULL), (2, 3, 0, '2026-01-01', '2026-01-02')"
+        " VALUES (1, 2, 1, '2026-01-01', NULL), (2, 2, 1, '2026-01-02', NULL),"
+        " (2, 3, 0, '2026-01-01', '2026-01-02'), (3, 1, 1, '2026-01-03', NULL)"
     )
     conn.commit()
     conn.close()
     tree = category_tree(base)
     assert [n["label"] for n in tree] == ["Finance", "Old"]
     finance = tree[0]
-    assert finance["count"] == 0 and [c["label"] for c in finance["children"]] == ["Banque", "Factures"]
+    assert [c["label"] for c in finance["children"]] == ["Banque", "Factures"]
     banque = finance["children"][0]
-    assert banque["count"] == 2
-    assert banque["children"] == []
+    assert banque["count"] == 2 and banque["children"] == []
     factures = finance["children"][1]
     assert factures["count"] == 0
+    assert finance["count"] == 3  # 1 direct + 2 in Banque (cumulative)
     old = tree[1]
     assert old["count"] == 0 and old["children"] == []
 

@@ -185,7 +185,8 @@ def document_options(base: Path) -> list[tuple[int, str]]:
 def category_tree(base: Path) -> list[dict]:
     """Active categories of the base as a nested tree: [{id, label, count, children: [...]}],
     sorted by label at each level. count = documents at the current classification
-    (document_category.valid_to IS NULL). A node whose parent is inactive becomes a root.
+    (document_category.valid_to IS NULL), CUMULATIVE over the descendants (node + children),
+    so a parent shows the total of its branch. A node whose parent is inactive becomes a root.
     Missing/unreadable base -> []."""
     base = Path(base)
     if not base.is_file():
@@ -209,6 +210,15 @@ def category_tree(base: Path) -> list[dict]:
             roots.append(nodes[r[0]])
         else:
             nodes[r[1]]["children"].append(nodes[r[0]])
+
+    def aggregate(node: dict) -> None:
+        """Make the node count cumulative: direct count + sum of the children counts."""
+        for child in node["children"]:
+            aggregate(child)
+        node["count"] += sum(c["count"] for c in node["children"])
+
+    for root in roots:
+        aggregate(root)
     return roots
 
 
@@ -704,6 +714,12 @@ def main() -> None:
             st.dataframe(df, width="stretch", hide_index=True)
 
     with tab_tree:
+        st.markdown(
+            '<style>div[data-testid="stExpander"]{border:none !important;box-shadow:none !important;}'
+            'div[data-testid="stExpander"] summary, div[data-testid="stExpander"] [data-testid="stExpanderToggle"]'
+            "{border:none !important;}</style>",
+            unsafe_allow_html=True,
+        )
         st.subheader("Category Tree")
         tree = category_tree(base)
         if not tree:

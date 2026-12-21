@@ -1152,3 +1152,21 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Validation utilisateur T9.3 et T10.1 (« En revue » → « Terminé ») ; conception T8.5 (reclassification unitaire) ; push `dev` et PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-18 — Séance 61 : retours T9.3 — compteurs cumulatifs + expandeurs sans bordure (validation)
+
+### Actions réalisées
+- **Retour 2 (compteurs)** : confirmé — le compteur par nœud ne comptait que les documents directement rattachés (pas les sous-catégories). Fix : `category_tree` rend le compteur **cumulatif** (nœud + descendants, agrégation bottom-up) ; TU-119 revue avec un document direct sur le parent (cumul 3 = 1 direct + 2 fils).
+- **Retour 1 (UI)** : CSS injecté dans le volet « Category Tree » pour supprimer la bordure des expandeurs (`border:none; box-shadow:none` sur `stExpander`) — seul le texte reste visible.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **197 tests passent**. Commit local (push sur instruction explicite).
+
+### Décisions clés
+- Compteur d'un nœud = documents au classement courant, **cumulés sur toute la branche**.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Retest utilisateur T9.3 ; validation T9.3/T10.1 → « Terminé » ; conception T8.5 ; push `dev` + PR `dev` → `main` (CI) sur instruction explicite.
