@@ -135,11 +135,20 @@ Interface simple en local (Streamlit) pour administrer et utiliser l'application
 | T9.3 | Volet « Category Tree » : hiérarchie des catégories en expanders imbriqués (compteurs de documents, liste des documents aux feuilles) | T9.2 |
 
 
+## E10 — Revue de code (qualité et factorisation)
+Revue transversale de la base de code (`src/personaldocagent/`, `app.py`, `tests/`) : étudier si des factorisations sont nécessaires (duplications, responsabilités à clarifier, helpers à extraire) et les appliquer si oui, sans régression (`pyflakes src` clean, suite de tests verte). Demandée avant l'implémentation de T9.3.
+
+| Tâche | Titre | Dépendances |
+|---|---|---|
+| T10.1 | Revue de code : étude des factorisations nécessaires et application si oui | T9.2 |
+
+
 ---
 
 # Tableau du kanban
 
 ## À faire
+T10.1
 T9.3
 
 
@@ -147,10 +156,6 @@ T9.3
 
 
 ## En revue
-T7.4
-T7.6
-T9.1
-T9.2
 
 
 ## Terminé
@@ -180,11 +185,15 @@ T6.3
 T7.1
 T7.2
 T7.3
+T7.4
 T7.5
+T7.6
 T8.1
 T8.2
 T8.3
 T8.4
+T9.1
+T9.2
 
 
 ---
@@ -439,4 +448,10 @@ T8.4
 - **Objectif** : ajouter un volet dédié à l'affichage de la **hiérarchie des catégories** (non tabulaire) : expanders imbriqués construits depuis `category.parent_id`, chaque nœud portant le **nombre de documents** au classement courant ; aux **feuilles** (catégorie sans sous-catégorie active), liste des documents rattachés (classement courant, `valid_to IS NULL`).
 - **Livrables** : `app.py` (nouvel onglet « Category Tree »), helpers purs testables `category_tree(base)` (arbre + compteurs) et `documents_in_category(base, category_id)`, tests TU, fiche `docs/tasks/T9.3_volet_category_tree.md`.
 - **Critères d'acceptation** : l'arbre reflète la table `category` (actives), les compteurs sont corrects, les feuilles listent leurs documents ; `pytest` vert, `pyflakes src` clean.
+- **Dépendances** : T9.2.
+
+## T10.1 — Revue de code : étude des factorisations nécessaires et application si oui
+- **Objectif** : revue transversale de la base de code (`src/personaldocagent/`, `app.py`, `tests/`) pour étudier si des factorisations sont nécessaires — duplications, responsabilités à clarifier, helpers à extraire — et les appliquer si oui, sans régression. Demandée par l'utilisateur avant l'implémentation de T9.3.
+- **Livrables** : code refactorisé si pertinent, tests (suite complète verte, `pyflakes src` clean), fiche `docs/tasks/T10.1_revue_de_code.md`, kanban.
+- **Critères d'acceptation** : chaque factorisation proposée est justifiée (duplication avérée ou responsabilité mal placée) et validée avec l'utilisateur ; aucun changement de comportement ; `pytest` vert, `pyflakes src` clean.
 - **Dépendances** : T9.2.
