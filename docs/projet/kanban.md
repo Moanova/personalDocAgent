@@ -123,6 +123,7 @@ Compléter les champs et tables non renseignés en l'état du code (`document` :
 | T8.2 | Reclassement en masse des documents (opération courante prévue par `conception.md` §3.5/§9.4 ; appui sur `category.active` et la catégorie « Non classé ») | T1.3, T6.1 |
 | T8.3 | Commande CLI de reprise ciblée (boucle E6 du `modèleTraitement.mmd` : relancer l'analyse des documents signalés par `pending_review()`) | T4.3, T6.3 |
 | T8.4 | Sécurisation du chargement de la config : épinglage par variable d'environnement + audit (journalisation déjà en place) | T1.4 |
+| T8.5 | Reclassification d'un document unitaire (`doc_id` → catégorie cible), commande purement programmatique (étude/conception) | T8.2 |
 
 
 ## E9 — UI locale d'administration et d'utilisation (Streamlit)
@@ -148,6 +149,7 @@ Revue transversale de la base de code (`src/personaldocagent/`, `app.py`, `tests
 # Tableau du kanban
 
 ## À faire
+T8.5
 T9.3
 
 
@@ -430,6 +432,12 @@ T9.2
 - **Livrables** : `cli.py` (résolution et refus), `config.py` si besoin, tests unitaires (variable définie → `--config` refusé et variable gagnante ; non définie → comportement inchangé ; journal toujours écrit), `README.md`/`README.en.md` (section sécurité : variable d'environnement, journal `data/config_usage.log`, limites — le périmètre reste une protection contre les accidents, la frontière réelle étant le compte utilisateur OS).
 - **Critères d'acceptation** : scénarios ci-dessus testés, `pytest` vert, journal `data/config_usage.log` écrit à chaque lancement quelle que soit la sous-commande.
 - **Dépendances** : T1.4.
+
+## T8.5 — Reclassification d'un document unitaire (commande purement programmatique)
+- **Objectif** : étudier puis concevoir une opération de reclassement **unitaire** : déplacer un seul document (`doc_id`) vers une catégorie cible, en complément du reclassement en masse (T8.2) — commande purement programmatique (fonction appelable, ex. pour un agent/outil), avec historique conservé (`document_category.valid_to`) et rapport minimal. L'étude doit trancher : signature, idempotence, catégorie cible inactive ou non, interaction avec `is_primary`, journalisation.
+- **Livrables** : conception actée (fiche), puis implémentation + tests si feu vert ; CLI/UI si décidé.
+- **Critères d'acceptation** : conception validée point par point avec l'utilisateur ; si implémentée : idempotente, historique conservé, `pytest` vert, `pyflakes src` clean.
+- **Dépendances** : T8.2.
 
 ## T9.1 — UI Streamlit d'administration et d'utilisation
 - **Objectif** : fournir une UI simple, personnelle et locale (Streamlit) adossée aux points d'entrée existants : (1) initialisation de la base (`init_db`) ; (2) édition des fichiers YAML de la config — dans le respect de la config épinglée (T8.4), chaque modification étant tracée par les empreintes de `data/config_usage.log` ; (3) lancement du pipeline puis de l'analyse (`run` + `analyze_base(..., persist=True)`) ; (4) interrogation en langage naturel (chat `ask()`, historique `data/query_history.json`) ; (5) requêtes SQL prédéfinies (dictionnaire nom → `SELECT` en dur, connexion `mode=ro`).

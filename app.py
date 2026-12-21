@@ -443,7 +443,7 @@ def main() -> None:
                 except (ValueError, OSError) as exc:
                     st.error(f"Save refused: {exc}")
                 else:
-                    st.success(f"{selected} saved and journalled.")
+                    st.success(f"{selected} saved and logged.")
                     if selected == "classification.yaml":
                         n = load_category_tree(config_dir, base)
                         st.info(f"Category tree reloaded: {n} categories.")

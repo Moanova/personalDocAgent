@@ -1115,3 +1115,21 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Validation utilisateur T10.1 (« En revue » → « Terminé ») ; puis T9.3 (volet Category Tree) ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-18 — Séance 59 : libellé UI « saved and logged » + création T8.5 (reclassification unitaire) (gestion de projet)
+
+### Actions réalisées
+- **UI** : message « Save File » du volet Administration/Configuration : « saved and journalled » → « saved and logged » (`app.py`). (Autres occurrences de « journalled » laissées telles quelles, hors scope : `cli.py` « Rejections journalled in ... », docstring `pipeline.py`.)
+- **Kanban** : **T8.5 créée** (EPIC E8, colonne « À faire », dépendance T8.2) : « Reclassification d'un document unitaire (`doc_id` → catégorie cible), commande purement programmatique » — étude/conception d'abord (signature, idempotence, cible inactive, `is_primary`, historique `valid_to`, journalisation, usages prévus) ; description ajoutée dans « Description des tâches », fiche `docs/tasks/T8.5_reclassification_unitaire.md` créée.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **195 tests passent**. Commit local (push sur instruction explicite).
+
+### Décisions clés
+- T8.5 en E8 à côté de T8.2 (reclassement en masse), dépendance T8.2.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Validation T10.1 → « Terminé » ; conception T8.5 ou implémentation T9.3 sur feu vert ; PR `dev` → `main` (CI) sur instruction explicite.
