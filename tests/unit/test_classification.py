@@ -255,3 +255,84 @@ def test_init_db_migrates_category_validity_and_widened_pk(tmp_path):
         assert row["valid_to"] is None
     finally:
         conn.close()
+
+
+def test_reclassify_document_moves_and_keeps_history(conn, seed):
+    """TU-121 (T8.5): déplacement unitaire — anciennes lignes courantes clôturées (valid_to),
+    nouvelle ligne insérée, is_primary hérité de l'ancien primaire, rapport minimal."""
+    from personaldocagent.classification import reclassify_document
+
+    load_tree(conn, seed)
+    d1 = _doc(conn, "a.pdf")
+    rel = _classify(conn, d1, "Relevés de compte", is_primary=1)
+    _classify(conn, d1, "Finances", is_primary=0, date="2026-01-02")
+    banque = conn.execute("SELECT category_id FROM category WHERE label = 'Banque'").fetchone()[0]
+    finances = conn.execute("SELECT category_id FROM category WHERE label = 'Finances'").fetchone()[0]
+    report = reclassify_document(conn, d1, banque, now="2026-06-01T00:00:00+00:00")
+    assert report["moved"] == 1 and report["doc_id"] == d1 and report["to"] == banque
+    assert sorted(report["from"]) == sorted([rel, finances])
+    old_rows = conn.execute(
+        "SELECT category_id, valid_to FROM document_category WHERE doc_id = ? AND valid_to IS NOT NULL ORDER BY category_id",
+        (d1,),
+    ).fetchall()
+    assert {r["category_id"] for r in old_rows} == {rel, finances}
+    assert all(r["valid_to"] == "2026-06-01T00:00:00+00:00" for r in old_rows)
+    new = conn.execute(
+        "SELECT is_primary, valid_to, classification_date FROM document_category"
+        " WHERE doc_id = ? AND category_id = ? AND valid_to IS NULL",
+        (d1, banque),
+    ).fetchone()
+    assert new["is_primary"] == 1
+    assert new["classification_date"] == "2026-06-01T00:00:00+00:00"
+    assert conn.execute(
+        "SELECT COUNT(*) FROM document_category WHERE doc_id = ? AND valid_to IS NULL", (d1,)
+    ).fetchone()[0] == 1
+
+
+def test_reclassify_document_is_idempotent_noop(conn, seed):
+    """TU-122 (T8.5): document déjà dans la cible -> moved=0, aucune écriture."""
+    from personaldocagent.classification import reclassify_document
+
+    load_tree(conn, seed)
+    d1 = _doc(conn, "a.pdf")
+    banque = _classify(conn, d1, "Banque", is_primary=1)
+    report = reclassify_document(conn, d1, banque, now="2026-06-01T00:00:00+00:00")
+    assert report["moved"] == 0 and report["from"] == [banque]
+    assert conn.execute("SELECT COUNT(*) FROM document_category").fetchone()[0] == 1
+    assert conn.execute(
+        "SELECT valid_to FROM document_category WHERE doc_id = ? AND category_id = ?", (d1, banque)
+    ).fetchone()["valid_to"] is None
+
+
+def test_reclassify_document_uncategorized_gets_primary(conn, seed):
+    """TU-123 (T8.5): document sans classement courant -> insertion directe, is_primary=1, from=[]."""
+    from personaldocagent.classification import reclassify_document
+
+    load_tree(conn, seed)
+    d1 = _doc(conn, "a.pdf")
+    banque = conn.execute("SELECT category_id FROM category WHERE label = 'Banque'").fetchone()[0]
+    report = reclassify_document(conn, d1, banque, now="2026-06-01T00:00:00+00:00")
+    assert report["moved"] == 1 and report["from"] == []
+    new = conn.execute(
+        "SELECT is_primary, valid_to FROM document_category WHERE doc_id = ? AND category_id = ?",
+        (d1, banque),
+    ).fetchone()
+    assert new["is_primary"] == 1 and new["valid_to"] is None
+
+
+def test_reclassify_document_guards(conn, seed):
+    """TU-124 (T8.5): doc_id inconnu, cible inconnue, cible inactive -> ValueError."""
+    from personaldocagent.classification import reclassify_document
+
+    load_tree(conn, seed)
+    d1 = _doc(conn, "a.pdf")
+    _classify(conn, d1, "Banque")
+    banque = conn.execute("SELECT category_id FROM category WHERE label = 'Banque'").fetchone()[0]
+    with pytest.raises(ValueError, match="unknown doc_id: 999"):
+        reclassify_document(conn, 999, banque)
+    with pytest.raises(ValueError, match="Unknown target category id: 999"):
+        reclassify_document(conn, d1, 999)
+    conn.execute("UPDATE category SET active = 0 WHERE category_id = ?", (banque,))
+    conn.commit()
+    with pytest.raises(ValueError, match="inactive"):
+        reclassify_document(conn, d1, banque)

@@ -480,3 +480,39 @@ def test_wait_thread_uses_inline_status_widget():
         release.set()
         JOB_STATE.pop("tu108", None)
         JOB_STATE.pop("tu108_err", None)
+
+
+def test_current_category_label(tmp_path):
+    """TU-126 (T8.5): current_category_label — libellé du classement courant (ligne primaire
+    d'abord) ; sans classement -> None ; base absente -> None."""
+    from personaldocagent.db.connection import init_db
+
+    from app import current_category_label
+
+    base = tmp_path / "t.db"
+    assert current_category_label(base, 1) is None
+    init_db(base)
+    conn = sqlite3.connect(base)
+    conn.execute("INSERT INTO category (parent_id, label, depth, active) VALUES (NULL, 'Finance', 0, 1)")
+    conn.execute("INSERT INTO category (parent_id, label, depth, active) VALUES (NULL, 'Banque', 0, 1)")
+    conn.execute(
+        "INSERT INTO document (dc_title, source_file, date_added, status) VALUES"
+        " ('Facture EDF', '/tmp/a.pdf', '2026-01-01', 'active'),"
+        " ('Note', '/tmp/b.txt', '2026-01-02', 'active')"
+    )
+    conn.execute(
+        "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
+        " VALUES (1, 2, 0, '2026-01-01', NULL)"
+    )
+    conn.execute(
+        "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
+        " VALUES (1, 1, 1, '2026-01-02', NULL)"
+    )
+    conn.execute(
+        "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
+        " VALUES (1, 2, 0, '2025-12-01', '2026-01-01')"
+    )
+    conn.commit()
+    conn.close()
+    assert current_category_label(base, 1) == "Finance"
+    assert current_category_label(base, 2) is None

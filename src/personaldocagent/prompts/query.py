@@ -49,6 +49,9 @@ Rules:
 - forget_document(doc_id) purges a document from the database and excludes its source file from
   future indexing: call it ONLY when the user explicitly asks to forget a document and has
   given its doc_id in this conversation; never invent a doc_id.
+- reclassify_document(doc_id, to_label) moves one document to a target category: call it ONLY
+  when the user explicitly asks to reclassify a document and has given its doc_id in this
+  conversation; to_label must be the label of an existing active category; never invent a doc_id.
 
 Example:
 user: "What is the amount of my March 2026 EDF invoice?"

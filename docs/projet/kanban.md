@@ -150,7 +150,6 @@ Revue transversale de la base de code (`src/personaldocagent/`, `app.py`, `tests
 # Tableau du kanban
 
 ## À faire
-T8.5
 T8.6
 
 
@@ -158,6 +157,7 @@ T8.6
 
 
 ## En revue
+T8.5
 
 
 ## Terminé

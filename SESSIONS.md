@@ -1255,3 +1255,27 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Implémentation T8.5 sur feu vert utilisateur (fonction cœur + tests, CLI, UI, outil LLM) ; T8.6 en attente derrière.
+
+---
+
+## 2026-12-28 — Séance 64 (suite) : implémentation T8.5 + push dev (implémentation)
+
+### Actions réalisées
+- **T8.5 implémentée** (feu vert utilisateur) :
+  - `classification.py` : factorisation de `reclassify` (T8.2) via `_close_current_row` / `_insert_current_row` / `_move_document` + nouvelle fonction cœur `reclassify_document(conn, doc_id, to_id, now=None) -> dict` (clôture de toutes les lignes courantes, `is_primary` hérité, no-op idempotent `moved=0`, cible inactive/doc_id inconnu → `ValueError`, `log_command`) ;
+  - CLI `reclassify-document --doc-id N --to LABEL` (`cli.py`, exit 1 propre on erreur) ;
+  - outil agent `reclassify_document(doc_id, to_label)` (`interrogation/tools.py` + dispatch/garde dans `agent.py` + règle dans le prompt système `prompts/query.py`), double garde « doc_id mentionné par l'utilisateur » comme `forget_document` ;
+  - UI : helper `current_category_label` + section « Reclassify Document » dans l'onglet Operations après « Reclassify » (selectbox doc tuple id+nom, selectbox cibles actives, modale toujours affichée avec message spécifique cible = catégorie courante).
+- **Tests** : TU-121 à TU-124 (cœur), TU-125 (garde outil), TU-126 (helper UI), TI-15 (CLI bout en bout) — `tests/plan_tests.md` à jour.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **205 tests passent** (197 + 8).
+- **Doc** : README.md / README.en.md (commande `reclassify-document`, volet Operations, note `document.status` `to_archive`/`to_destroy` réservé au futur workflow de purge), fiche T8.5 (journal d'implémentation), kanban T8.5 → « En revue ».
+- **Push `dev`** (instruction explicite) après commit.
+
+### Décisions clés
+- T8.6 (unicité `is_primary=1`) : voie applicative validée par l'utilisateur (UPDATE avant INSERT, trigger écarté) ; reste « À faire ».
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Validation utilisateur de T8.5 (→ Terminé) ; puis T8.6 si souhaité ; PR `dev` → `main` sur instruction explicite.

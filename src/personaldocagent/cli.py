@@ -59,6 +59,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Also mark the source category inactive (fusion; history kept via valid_to).",
     )
+    reclassify_doc_parser = subcommands.add_parser(
+        "reclassify-document",
+        help="Unit reclassification: move a single document to a target category (T8.5).",
+    )
+    reclassify_doc_parser.add_argument("--doc-id", type=int, required=True, help="Document id to reclassify.")
+    reclassify_doc_parser.add_argument("--to", dest="to_label", required=True, help="Target category label.")
     subcommands.add_parser(
         "review", help="Targeted rework (E6, T8.3): re-analyze only the documents flagged by pending_review."
     )
@@ -127,6 +133,26 @@ def main(argv: list[str] | None = None) -> int:
         )
         if report["deactivated"]:
             print(f"Source category '{from_label}' deactivated (active=0, valid_to set)")
+        return 0
+
+    if args.command == "reclassify-document":
+        from .classification import reclassify_document, resolve_category
+        from .db.connection import connect, init_db
+
+        init_db(args.base)
+        conn = connect(args.base)
+        try:
+            to_id, to_label = resolve_category(conn, args.to_label)
+            report = reclassify_document(conn, args.doc_id, to_id)
+        except ValueError as exc:
+            print(f"Error: {exc}")
+            return 1
+        finally:
+            conn.close()
+        if report["moved"]:
+            print(f"Document {report['doc_id']} reclassified to '{to_label}' (id {to_id})")
+        else:
+            print(f"Document {report['doc_id']} already in '{to_label}' (id {to_id}); nothing moved")
         return 0
 
     if args.command == "review":

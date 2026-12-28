@@ -6,7 +6,7 @@
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
-"""Classification tree: YAML seed loading, flat export, mass reclassification (T8.2)."""
+"""Classification tree: YAML seed loading, flat export, mass (T8.2) and unit (T8.5) reclassification."""
 
 import difflib
 import re
@@ -115,6 +115,45 @@ def resolve_category(conn: sqlite3.Connection, label: str) -> tuple[int, str]:
     return matches[0]
 
 
+def _close_current_row(conn: sqlite3.Connection, doc_id: int, category_id: int, classification_date: str, now: str) -> None:
+    """Close one current classification row (valid_to=now), keeping the history."""
+    conn.execute(
+        "UPDATE document_category SET valid_to = ? WHERE doc_id = ? AND category_id = ? AND classification_date = ?",
+        (now, doc_id, category_id, classification_date),
+    )
+
+
+def _insert_current_row(conn: sqlite3.Connection, doc_id: int, category_id: int, is_primary: int, now: str) -> None:
+    """Insert a new current classification row (valid_to NULL, classification_date=now)."""
+    conn.execute(
+        "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
+        " VALUES (?, ?, ?, ?, NULL)",
+        (doc_id, category_id, is_primary, now),
+    )
+
+
+def _move_document(conn: sqlite3.Connection, doc_id: int, from_id: int, to_id: int, now: str) -> bool:
+    """Move the current row of doc_id in from_id to to_id (history kept via valid_to, is_primary
+    propagated). Returns False when there is no current row in from_id or the document is already
+    current in to_id (idempotence)."""
+    row = conn.execute(
+        "SELECT is_primary, classification_date FROM document_category"
+        " WHERE doc_id = ? AND category_id = ? AND valid_to IS NULL",
+        (doc_id, from_id),
+    ).fetchone()
+    if row is None:
+        return False
+    already = conn.execute(
+        "SELECT 1 FROM document_category WHERE doc_id = ? AND category_id = ? AND valid_to IS NULL",
+        (doc_id, to_id),
+    ).fetchone()
+    if already:
+        return False
+    _close_current_row(conn, doc_id, from_id, row["classification_date"], now)
+    _insert_current_row(conn, doc_id, to_id, row["is_primary"], now)
+    return True
+
+
 def reclassify(
     conn: sqlite3.Connection,
     from_id: int,
@@ -145,27 +184,12 @@ def reclassify(
         raise ValueError(f"Target category {target['label']!r} is inactive")
     moved = 0
     rows = conn.execute(
-        "SELECT doc_id, is_primary, classification_date FROM document_category"
-        " WHERE category_id = ? AND valid_to IS NULL",
+        "SELECT doc_id FROM document_category WHERE category_id = ? AND valid_to IS NULL",
         (from_id,),
     ).fetchall()
     for row in rows:
-        already = conn.execute(
-            "SELECT 1 FROM document_category WHERE doc_id = ? AND category_id = ? AND valid_to IS NULL",
-            (row["doc_id"], to_id),
-        ).fetchone()
-        if already:
-            continue
-        conn.execute(
-            "UPDATE document_category SET valid_to = ? WHERE doc_id = ? AND category_id = ? AND classification_date = ?",
-            (now, row["doc_id"], from_id, row["classification_date"]),
-        )
-        conn.execute(
-            "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
-            " VALUES (?, ?, ?, ?, NULL)",
-            (row["doc_id"], to_id, row["is_primary"], now),
-        )
-        moved += 1
+        if _move_document(conn, row["doc_id"], from_id, to_id, now):
+            moved += 1
     deactivated = False
     if deactivate_source:
         conn.execute(
@@ -176,3 +200,46 @@ def reclassify(
     conn.commit()
     log_command(f"reclassify done | from={from_id} to={to_id} moved={moved} deactivated={deactivated}")
     return {"from": from_id, "to": to_id, "moved": moved, "deactivated": deactivated}
+
+
+def reclassify_document(
+    conn: sqlite3.Connection,
+    doc_id: int,
+    to_id: int,
+    now: str | None = None,
+) -> dict:
+    """Unit reclassification (T8.5): move a single document (doc_id) to a target category.
+
+    All current classification rows of the document (valid_to IS NULL) are closed (valid_to=now) and one
+    new current row is inserted in the target category, keeping the history. is_primary of the new row is
+    inherited from the previous primary row (a first classification is primary). Idempotent: already current
+    in the target -> moved=0 and no write. Generic: no filter on document.status, and a document without any
+    current classification is simply classified. Unknown doc_id or target, or inactive target -> ValueError.
+    """
+    now = now or datetime.now(timezone.utc).isoformat()
+    if conn.execute("SELECT 1 FROM document WHERE doc_id = ?", (doc_id,)).fetchone() is None:
+        raise ValueError(f"unknown doc_id: {doc_id}")
+    target = conn.execute(
+        "SELECT label, active FROM category WHERE category_id = ?", (to_id,)
+    ).fetchone()
+    if target is None:
+        raise ValueError(f"Unknown target category id: {to_id}")
+    if not target["active"]:
+        raise ValueError(f"Target category {target['label']!r} is inactive")
+    current = conn.execute(
+        "SELECT category_id, is_primary, classification_date FROM document_category"
+        " WHERE doc_id = ? AND valid_to IS NULL",
+        (doc_id,),
+    ).fetchall()
+    if any(r["category_id"] == to_id for r in current):
+        log_command(f"reclassify_document noop | doc_id={doc_id} to={to_id}")
+        return {"doc_id": doc_id, "to": to_id, "moved": 0, "from": [to_id]}
+    primary = next((r for r in current if r["is_primary"]), None)
+    new_primary = primary["is_primary"] if primary is not None else 1
+    from_ids = [r["category_id"] for r in current]
+    for r in current:
+        _close_current_row(conn, doc_id, r["category_id"], r["classification_date"], now)
+    _insert_current_row(conn, doc_id, to_id, new_primary, now)
+    conn.commit()
+    log_command(f"reclassify_document done | doc_id={doc_id} from={from_ids} to={to_id} moved=1")
+    return {"doc_id": doc_id, "to": to_id, "moved": 1, "from": from_ids}
