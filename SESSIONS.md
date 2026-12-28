@@ -1358,3 +1358,19 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Implémentation T9.4 au feu vert (helper `category_path_options` + 3 selectbox + TU-130).
+
+---
+
+## 2026-12-28 — Séance 64 (suite 5) : implémentation T9.4 (chemins complets dans les listes déroulantes) (implémentation)
+
+### Actions réalisées
+- **T9.4 implémentée** (feu vert) : `category_path_options(base)` dans `app.py` (chemins `Racine › … › Label`, tri par chemin, parent inactif → enfant promu racine, inactives exclues) ; `current_category_id` + `_current_category_row` partagé (comparaison modale cible = courante par id) ; les 3 selectbox de catégories (Reclassify From/To, Reclassify Document cible) affichent les chemins et résolvent par id — `resolve_category` retiré du chemin UI. Liste des documents inchangée (libellé simple entre parenthèses, défaut validé).
+- **Tests** : TU-130 (`category_path_options`, `current_category_id`) — plan_tests.md à jour.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **210 tests passent** (208 + 2).
+- Kanban T9.4 → « En revue » ; fiche, README FR/EN à jour.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Validations T8.6 et T9.4 (→ Terminé) ; push dev / PR dev→main sur instruction explicite.

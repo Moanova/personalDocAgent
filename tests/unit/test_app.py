@@ -516,3 +516,62 @@ def test_current_category_label(tmp_path):
     conn.close()
     assert current_category_label(base, 1) == "Finance"
     assert current_category_label(base, 2) is None
+
+
+def test_category_path_options_full_paths_and_root_promotion(tmp_path):
+    """TU-130 (T9.4): category_path_options — chemin complet « Racine › … › Label », tri par chemin,
+    catégorie racine = son libellé, parent inactif -> enfant promu racine, inactives exclues,
+    base absente -> []."""
+    from personaldocagent.db.connection import init_db
+
+    from app import category_path_options
+
+    base = tmp_path / "t.db"
+    assert category_path_options(base) == []
+    init_db(base)
+    conn = sqlite3.connect(base)
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (1, NULL, 'Santé', 1, 1)")
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (2, 1, 'Hospitalisation', 2, 1)")
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (3, 2, 'Radiologie', 3, 1)")
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (4, NULL, 'Finances', 1, 1)")
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (5, 4, 'Archives', 2, 0)")
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (6, 5, 'Ancien', 3, 1)")
+    conn.commit()
+    conn.close()
+    assert category_path_options(base) == [
+        ("Ancien", 6),
+        ("Finances", 4),
+        ("Santé", 1),
+        ("Santé › Hospitalisation", 2),
+        ("Santé › Hospitalisation › Radiologie", 3),
+    ]
+
+
+def test_current_category_id(tmp_path):
+    """TU-130 (T9.4): current_category_id — category_id du classement courant (primaire d'abord) ;
+    sans classement -> None ; base absente -> None."""
+    from personaldocagent.db.connection import init_db
+
+    from app import current_category_id
+
+    base = tmp_path / "t.db"
+    assert current_category_id(base, 1) is None
+    init_db(base)
+    conn = sqlite3.connect(base)
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (1, NULL, 'Finance', 1, 1)")
+    conn.execute("INSERT INTO category (category_id, parent_id, label, depth, active) VALUES (2, NULL, 'Banque', 1, 1)")
+    conn.execute(
+        "INSERT INTO document (doc_id, dc_title, source_file, date_added, status) VALUES"
+        " (1, 'Facture', '/tmp/a.pdf', '2026-01-01', 'active')"
+    )
+    conn.execute(
+        "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
+        " VALUES (1, 2, 0, '2026-01-01', NULL)"
+    )
+    conn.execute(
+        "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
+        " VALUES (1, 1, 1, '2026-01-02', NULL)"
+    )
+    conn.commit()
+    conn.close()
+    assert current_category_id(base, 1) == 1

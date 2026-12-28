@@ -276,3 +276,7 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
 | TU-129 | T8.6 | `write_record` ré-analyse dans une autre catégorie → ancien primaire courant rétrogradé (reste courant), nouvelle ligne = unique primaire | `tests/unit/test_write_record.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-130 | T9.4 | `category_path_options` : chemins complets « Racine › … › Label » triés, parent inactif → enfant promu racine, inactives exclues, base absente → [] ; `current_category_id` : id du classement courant (primaire d'abord) | `tests/unit/test_app.py` |
