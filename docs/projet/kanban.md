@@ -135,6 +135,7 @@ Interface simple en local (Streamlit) pour administrer et utiliser l'application
 | T9.1 | UI Streamlit : init base, édition config, lancement analyse, chat d'interrogation, SQL prédéfinies | T4.3, T7.3, T8.4 |
 | T9.2 | Retours de test de l'UI Streamlit (améliorations d'UI + correctifs d'exécution) | T9.1 |
 | T9.3 | Volet « Category Tree » : hiérarchie des catégories en expanders imbriqués (compteurs de documents, liste des documents aux feuilles) | T9.2 |
+| T9.4 | Listes déroulantes de catégories avec niveaux matérialisés (chemin complet « Racine › … › Label ») | T9.3, T8.5 |
 
 
 ## E10 — Revue de code (qualité et factorisation)
@@ -151,6 +152,7 @@ Revue transversale de la base de code (`src/personaldocagent/`, `app.py`, `tests
 
 ## À faire
 T8.6
+T9.4
 
 
 ## En cours
@@ -468,6 +470,12 @@ T10.1
 - **Livrables** : `app.py` (nouvel onglet « Category Tree »), helpers purs testables `category_tree(base)` (arbre + compteurs) et `documents_in_category(base, category_id)`, tests TU, fiche `docs/tasks/T9.3_volet_category_tree.md`.
 - **Critères d'acceptation** : l'arbre reflète la table `category` (actives), les compteurs sont corrects, les feuilles listent leurs documents ; `pytest` vert, `pyflakes src` clean.
 - **Dépendances** : T9.2.
+
+## T9.4 — Listes déroulantes de catégories avec niveaux matérialisés (chemin complet)
+- **Objectif** : matérialiser la profondeur des catégories dans les listes déroulantes de l'UI, au lieu du seul libellé. **Choix acté (séance 64, option 2)** : afficher le **chemin complet** « Racine › … › Label » (séparateur ` › `), plutôt qu'une simple indentation — la recherche au clavier du selectbox tape dans la chaîne affichée et les libellés dupliqués deviennent visibles. Un document peut être rattaché à une catégorie de tout niveau (conception confirmée), donc toutes les catégories actives restent proposées.
+- **Livrables** : `app.py` — helper pur testable `category_path_options(base) -> list[tuple[str, int]]` (option affichée « chemin › label » → category_id, catégorie racine en tête de son chemin, tri par chemin) ; application aux trois listes de catégories : « Reclassify » (From/To) et « Reclassify Document » (cible) — la résolution se fait par id via la map option → id (plus besoin de `resolve_category` côté UI, la garde « catégorie active » reste satisfaite par construction) ; tests TU (chemin complet, catégorie racine, catégorie inactive exclue, parent inactif, base absente → []) ; fiche `docs/tasks/T9.4_*.md` ; README si besoin.
+- **Critères d'acceptation** : les trois listes affichent les chemins complets des catégories actives ; la sélection résout le bon category_id (y compris libellés dupliqués à des branches différentes) ; `pytest` vert, `pyflakes src` clean.
+- **Dépendances** : T9.3, T8.5.
 
 ## T10.1 — Revue de code : étude des factorisations nécessaires et application si oui
 - **Objectif** : revue transversale de la base de code (`src/personaldocagent/`, `app.py`, `tests/`) pour étudier si des factorisations sont nécessaires — duplications, responsabilités à clarifier, helpers à extraire — et les appliquer si oui, sans régression. Demandée par l'utilisateur avant l'implémentation de T9.3.

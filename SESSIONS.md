@@ -1296,3 +1296,19 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - T8.6 (unicité `is_primary=1`) en « À faire » ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-28 — Séance 64 (fin) : création T9.4 (chemins complets dans les listes déroulantes) (gestion de projet)
+
+### Actions réalisées
+- **T9.4 créée au kanban** (« À faire », EPIC E9, dépendances T9.3 + T8.5) : matérialiser les niveaux dans les trois listes déroulantes de catégories (Reclassify From/To, Reclassify Document cible) via le **chemin complet « Racine › … › Label »** — option 2 validée par l'utilisateur (indentation simple écartée : moins bonne recherche au clavier et doublons de libellés invisibles ; sélecteurs en cascade écartés : coût/état Streamlit disproportionné). Livrable : helper `category_path_options(base) -> list[tuple[str, int]]` (option → category_id, résolution par id côté UI), tests TU, fiche.
+
+### Décisions clés
+- Chemin complet avec séparateur ` › ` ; toutes les catégories actives proposées (rattachement à tout niveau confirmé).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- T8.6 et/ou T9.4 en « À faire » ; PR `dev` → `main` (CI) sur instruction explicite.
