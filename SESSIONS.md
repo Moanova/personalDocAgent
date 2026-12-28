@@ -1406,3 +1406,18 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Actions réalisées
 - **Points 4 (scores de confiance OCR par page) et 5 (whitelist de lecture du mode interrogation) réécrits en détail** dans `docs/projet/fonctionnalites_futures.md` : distinction `conversion` vs `document.confidence` (analyse étape 2), décisions à prendre (colonne JSON, seuil d'alerte) ; pour la whitelist, détail des champs exposés/filtres/regex `_SNAKE_KEY`, ce qui n'est pas interrogeable, exclusion volontaire de `source_file`, et la recommandation d'évoluer au cas par cas plutôt qu'un pilotage libre par config.
+
+---
+
+## 2026-12-28 — Séance 64 (clôture du projet) : badge « Projet clos », push final (gestion de projet)
+
+### Actions réalisées
+- **Badge d'état mis à jour** dans `README.md` et `README.en.md` (versions maintenues en miroir) : « En développement » → **« Projet clos »** (vert), sur instruction utilisateur.
+- **Clôture du projet actée** : PR `dev` → `main` passée par l'utilisateur (CI verte, `main` à jour). Toutes les tâches du kanban sont « Terminé » ; les évolutions repérées sont consignées dans `docs/projet/fonctionnalites_futures.md` (7 points, non engagés). Le projet pourra être rouvert ultérieurement si le besoin se présente.
+- **Push final `dev`** (instruction explicite).
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Projet clos en l'état. À rouvrir sur décision utilisateur (futures itérations : cf. `docs/projet/fonctionnalites_futures.md`).

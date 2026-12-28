@@ -9,24 +9,18 @@
 # Graine du plan de classement — à ajuster librement.
 # Règle : progression du général au particulier, 3 niveaux maximum.
 
-- label: Identité et famille
+- label: Documents intellectuels
   children:
-    - label: État civil et papiers d'identité
-    - label: Citoyenneté et élections
-    - label: Famille
-      children:
-        - label: Actes etlivrets
-        - label: Actes et livrets
-        - label: Scolarité des enfants
+    - label: Bibliographie universitaire
+    - label: Notes et comptes-rendus
+    - label: Publications personnelles
 
-- label: Santé
+- label: Emploi et formation
   children:
-    - label: Sécurité sociale
-    - label: Mutuelle complémentaire
-    - label: Mutuelle complémentaire de santé
-    - label: Médecins et soins
-    - label: Pharmacie
-    - label: Hospitalisation
+    - label: Contrats de travail
+    - label: Bulletins de salaire
+    - label: Retraite
+    - label: Formation et diplômes
 
 - label: Finances
   children:
@@ -43,6 +37,16 @@
     - label: Assurances
     - label: Crédits et emprunts
 
+- label: Identité et famille
+  children:
+    - label: État civil et papiers d'identité
+    - label: Citoyenneté et élections
+    - label: Famille
+      children:
+        - label: Actes etlivrets
+        - label: Actes et livrets
+        - label: Scolarité des enfants
+
 - label: Logement
   children:
     - label: Bail et loyer
@@ -58,12 +62,13 @@
         - label: Travaux
     - label: Travaux et entretien
 
-- label: Emploi et formation
+- label: Santé
   children:
-    - label: Contrats de travail
-    - label: Bulletins de salaire
-    - label: Retraite
-    - label: Formation et diplômes
+    - label: Sécurité sociale
+    - label: Mutuelle complémentaire de santé
+    - label: Médecins et soins
+    - label: Pharmacie
+    - label: Hospitalisation
 
 - label: Véhicules et transport
   children:
@@ -77,11 +82,5 @@
     - label: Achats et garanties
     - label: Abonnements
     - label: Correspondances diverses
-
-- label: Documents intellectuels
-  children:
-    - label: Bibliographie universitaire
-    - label: Notes et comptes-rendus
-    - label: Publications personnelles
 
 - label: Non classé
