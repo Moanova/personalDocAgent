@@ -1279,3 +1279,20 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Validation utilisateur de T8.5 (→ Terminé) ; puis T8.6 si souhaité ; PR `dev` → `main` sur instruction explicite.
+
+---
+
+## 2026-12-28 — Séance 64 (clôture) : T8.5 validée par l'utilisateur (→ Terminé) ; question profondeur des catégories (gestion de projet)
+
+### Actions réalisées
+- **T8.5 passée « Terminé »** (validation utilisateur après test, séance 64) : kanban + fiche mises à jour.
+- **Question utilisateur tranchée** : un document peut être rattaché à une catégorie **quel que soit son niveau de profondeur** (ex. « Santé » plutôt que sa feuille « Hospitalisation ») — aucune contrainte de feuille n'existe : `document_category.category_id` référence toute catégorie, `resolve_category`/`export_flat`/`active_category_labels` couvrent toutes les catégories actives sans filtre de `depth`, et les compteurs cumulatifs du volet Category Tree (T9.3) présupposent ce rattachement à tout niveau. Les listes déroulantes (catégories) affichent donc toutes les actives, par conception.
+
+### Décisions clés
+- Rattachement à toute profondeur = comportement voulu, aucun changement.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- T8.6 (unicité `is_primary=1`) en « À faire » ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
