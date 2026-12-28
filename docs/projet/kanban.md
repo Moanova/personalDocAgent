@@ -151,10 +151,10 @@ Revue transversale de la base de code (`src/personaldocagent/`, `app.py`, `tests
 # Tableau du kanban
 
 ## À faire
-T9.4
 
 
 ## En cours
+T9.4
 
 
 ## En revue

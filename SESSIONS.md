@@ -1348,3 +1348,13 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Validation utilisateur T8.6 (→ Terminé) ; T9.4 en « À faire » ; push dev / PR dev→main sur instruction explicite.
+
+---
+
+## 2026-12-28 — Séance 64 (suite 4) : T9.4 passée « En cours » (gestion de projet)
+
+### Actions réalisées
+- **T9.4 déplacée « En cours »** ; fiche `docs/tasks/T9.4_chemins_categories_ui.md` créée. Aucun point de décision bloquant : l'approche chemin complet (option 2) est déjà actée. Défauts proposés pour les détails restants : tri par chemin, libellé simple (pas le chemin) pour la catégorie entre parenthèses dans la liste des documents, séparateur ` › ` non traité dans les libellés.
+
+### Prochaine séance
+- Implémentation T9.4 au feu vert (helper `category_path_options` + 3 selectbox + TU-130).
