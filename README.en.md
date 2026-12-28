@@ -2,7 +2,7 @@
 
 > French version: [README.md](README.md)
 
-Python application indexing the documents stored in a private individual or household space (administrative, intellectual and everyday documents) to find, describe and organize them.
+Personal local agent for document classification and querying : Python application indexing the documents stored in a private individual or household space (administrative, intellectual and everyday documents) to find, describe and organize them.
 
 Design principles (detailed in `docs/conception/conception.md`, in French): single-file SQLite database, no server; deterministic Python pipeline with agent-driven Mistral steps (OCR, content analysis); file-system access perimeter in deny by default; prompts versioned in the source code.
 
@@ -119,6 +119,11 @@ uv run pytest -q
 - `.github/workflows/` : CI (triggered only on pull requests to `main`)
 - `LICENSE` : AGPL-3.0 license
 - `NOTICE` : project copyright notice
+
+## Learning content
+
+- Elementary RAG built upon SQLite and FTS5 
+- Streamlit Front-end
 
 ## License
 

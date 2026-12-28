@@ -2,7 +2,7 @@
 
 > English version: [README.en.md](README.en.md)
 
-Applicatif Python indexant les documents stockés sur l'espace privé d'un particulier ou d'un foyer (documents administratifs, intellectuels, courants) pour les retrouver, les décrire et les organiser.
+Agent personnel local de classification et d'interrogation documentaire : applicatif Python indexant les documents stockés sur l'espace privé d'un particulier ou d'un foyer (documents administratifs, intellectuels, courants) pour les retrouver, les décrire et les organiser.
 
 Principes de conception (détaillés dans `docs/conception/conception.md`) : base SQLite fichier unique sans serveur, pipeline déterministe en Python avec étapes agentiques Mistral (OCR, analyse de contenu), périmètre d'accès au système de fichiers en deny by default, prompts versionnés dans le code source.
 
@@ -119,6 +119,11 @@ uv run pytest -q
 - `.github/workflows/` : CI (déclenchée uniquement sur les pull requests vers `main`)
 - `LICENSE` : licence AGPL-3.0
 - `NOTICE` : avis de copyright du projet
+
+## Contenu d'aprentissage
+
+- RAG élémentaire construit sur SQLite et FTS5 
+- Front-end Streamlit
 
 ## Licence
 
