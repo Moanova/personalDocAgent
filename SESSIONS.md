@@ -1389,3 +1389,13 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur (le merge reste à sa charge) ; futures itérations selon les points ci-dessus.
+
+---
+
+## 2026-12-28 — Séance 64 (fin) : document de cadrage des fonctionnalités futures (re-documentation)
+
+### Actions réalisées
+- **`docs/projet/fonctionnalites_futures.md` créé** : liste des 7 évolutions repérées et non retenues pour la version courante, avec un paragraphe d'explication chacune — (1) workflow de purge/archivage `document.status`, (2) extraction typée par schéma JSON (P2, non acté), (3) embeddings (P2 parallèle, écarté par choix acté), (4) scores de confiance OCR par page non persistés, (5) whitelist de lecture du mode interrogation en dur, (6) extraction XML embarqué Factur-X/camt.053 via le routage, (7) champs prévus non renseignés (`issuer.linked_category`, rôles `document_agent` hors émission).
+
+### Prochaine séance
+- Chaque point fera l'objet d'une tâche kanban et d'une décision utilisateur le moment venu ; PR `dev` → `main` sur instruction explicite.
