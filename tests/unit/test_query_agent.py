@@ -105,6 +105,7 @@ def test_ask_dispatches_tool_calls_and_returns_anchored_answer(conn, tmp_path, m
         "read_document",
         "aggregate",
         "forget_document",
+        "reclassify_document",
     }
 
 
@@ -196,3 +197,47 @@ def test_assistant_chunk_content_is_normalized_to_text(conn, tmp_path, monkeypat
     hist_path = tmp_path / "data" / "h.json"
     save_history(hist_path, history)
     assert load_history(hist_path) == history
+
+
+def test_reclassify_document_tool_guard_requires_user_mentioned_doc_id(conn, tmp_path, monkeypatch):
+    """TU-125 (T8.5): via ask(), reclassify_document is refused unless the doc_id appears as a
+    standalone integer in a user message; when mentioned, the document is moved (history kept)."""
+    from personaldocagent.classification import load_tree
+
+    monkeypatch.chdir(tmp_path)
+    seed = tmp_path / "seed.yaml"
+    seed.write_text("- label: Finances\n- label: Non classé\n", encoding="utf-8")
+    load_tree(conn, seed)
+    finances = conn.execute("SELECT category_id FROM category WHERE label = 'Finances'").fetchone()[0]
+    conn.execute(
+        "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
+        " VALUES (1, (SELECT category_id FROM category WHERE label = 'Non classé'), 1, '2026-01-01', NULL)"
+    )
+    conn.commit()
+
+    client = FakeClient(
+        [
+            _response(tool_calls=[_tool_call("c1", "reclassify_document", {"doc_id": 1, "to_label": "Finances"})]),
+            _response(content="Document 1 reclassé dans Finances."),
+        ]
+    )
+    history: list = []
+    answer = ask("reclasse le document 1 dans Finances", history=history, conn=conn, client=client)
+    assert answer == "Document 1 reclassé dans Finances."
+    tool_result = json.loads(history[3]["content"])
+    assert tool_result["doc_id"] == 1 and tool_result["moved"] == 1 and tool_result["to_label"] == "Finances"
+    current = conn.execute(
+        "SELECT category_id FROM document_category WHERE doc_id = 1 AND valid_to IS NULL"
+    ).fetchone()
+    assert current["category_id"] == finances
+
+    client2 = FakeClient(
+        [
+            _response(tool_calls=[_tool_call("c1", "reclassify_document", {"doc_id": 1, "to_label": "Finances"})]),
+            _response(content="Précise le doc_id."),
+        ]
+    )
+    history2: list = []
+    ask("reclasse un document", history=history2, conn=conn, client=client2)
+    error = json.loads(history2[3]["content"])
+    assert "error" in error and "mentioned by the user" in error["error"]

@@ -124,6 +124,7 @@ Compléter les champs et tables non renseignés en l'état du code (`document` :
 | T8.3 | Commande CLI de reprise ciblée (boucle E6 du `modèleTraitement.mmd` : relancer l'analyse des documents signalés par `pending_review()`) | T4.3, T6.3 |
 | T8.4 | Sécurisation du chargement de la config : épinglage par variable d'environnement + audit (journalisation déjà en place) | T1.4 |
 | T8.5 | Reclassification d'un document unitaire (`doc_id` → catégorie cible), commande purement programmatique (étude/conception) | T8.2 |
+| T8.6 | Unicité du rattachement primaire par document : `is_primary=1` unique parmi les classements courants (`valid_to IS NULL`), rétrogradation des anciennes valeurs à 0 | T6.1, T8.2 |
 
 
 ## E9 — UI locale d'administration et d'utilisation (Streamlit)
@@ -134,6 +135,7 @@ Interface simple en local (Streamlit) pour administrer et utiliser l'application
 | T9.1 | UI Streamlit : init base, édition config, lancement analyse, chat d'interrogation, SQL prédéfinies | T4.3, T7.3, T8.4 |
 | T9.2 | Retours de test de l'UI Streamlit (améliorations d'UI + correctifs d'exécution) | T9.1 |
 | T9.3 | Volet « Category Tree » : hiérarchie des catégories en expanders imbriqués (compteurs de documents, liste des documents aux feuilles) | T9.2 |
+| T9.4 | Listes déroulantes de catégories avec niveaux matérialisés (chemin complet « Racine › … › Label ») | T9.3, T8.5 |
 
 
 ## E10 — Revue de code (qualité et factorisation)
@@ -149,7 +151,6 @@ Revue transversale de la base de code (`src/personaldocagent/`, `app.py`, `tests
 # Tableau du kanban
 
 ## À faire
-T8.5
 
 
 ## En cours
@@ -157,6 +158,8 @@ T8.5
 
 ## En revue
 
+
+## Terminé
 
 ## Terminé
 T1.1
@@ -192,9 +195,12 @@ T8.1
 T8.2
 T8.3
 T8.4
+T8.5
+T8.6
 T9.1
 T9.2
 T9.3
+T9.4
 T10.1
 
 
@@ -439,6 +445,13 @@ T10.1
 - **Critères d'acceptation** : conception validée point par point avec l'utilisateur ; si implémentée : idempotente, historique conservé, `pytest` vert, `pyflakes src` clean.
 - **Dépendances** : T8.2.
 
+## T8.6 — Unicité du rattachement primaire par document
+- **Objectif** : garantir qu'un document n'a **qu'un seul** rattachement courant (`document_category.valid_to IS NULL`) avec `is_primary = 1`, en rétrogradant à 0 les éventuelles autres lignes primaires courantes. Contexte : l'invariant n'existe pas aujourd'hui — `write_record` insère `is_primary=1` sans clôturer l'ancien classement (via la reprise ciblée T8.3, un document ré-analysé dans une autre catégorie peut avoir deux primaires courants), `reclassify` propage `is_primary` tel quel, et aucune contrainte du schéma ne l'impose. La contrainte ne porte que sur les lignes courantes ; l'historique (`valid_to` non NULL) reste intact.
+- **Choix acté** : approche **applicative** (recommandée) — avant chaque insertion d'une ligne courante primaire, `UPDATE document_category SET is_primary = 0 WHERE doc_id = ? AND is_primary = 1 AND valid_to IS NULL`, à appliquer dans tous les chemins d'écriture (`write_record`, `reclassify`, `reclassify_document` de T8.5). Un trigger SQLite est écarté (migration des bases existantes, changement de comportement de T8.2).
+- **Livrables** : modification des chemins d'écriture de `document_category`, tests unitaires (un seul primaire courant après chaque opération, historique non touché), fiche `docs/tasks/T8.6_*.md`, kanban.
+- **Critères d'acceptation** : unicité vérifiée après `write_record`, `reclassify` et `reclassify_document` ; lignes historiques inchangées ; `pytest` vert, `pyflakes src` clean.
+- **Dépendances** : T6.1, T8.2.
+
 ## T9.1 — UI Streamlit d'administration et d'utilisation
 - **Objectif** : fournir une UI simple, personnelle et locale (Streamlit) adossée aux points d'entrée existants : (1) initialisation de la base (`init_db`) ; (2) édition des fichiers YAML de la config — dans le respect de la config épinglée (T8.4), chaque modification étant tracée par les empreintes de `data/config_usage.log` ; (3) lancement du pipeline puis de l'analyse (`run` + `analyze_base(..., persist=True)`) ; (4) interrogation en langage naturel (chat `ask()`, historique `data/query_history.json`) ; (5) requêtes SQL prédéfinies (dictionnaire nom → `SELECT` en dur, connexion `mode=ro`).
 - **Choix actés** : connexion SQLite **ouverte et fermée à chaque opération** (aucun cache Streamlit, aucune connexion globale conservée entre les réexécutions du script) ; lancement **local uniquement** (`streamlit run app.py --server.address 127.0.0.1`, Streamlit n'ayant pas d'authentification native) ; appels bloquants à l'API Mistral (OCR/analyse) en **thread d'arrière-plan** avec barre de progression (`st.progress` + polling), l'UI ne devant pas se figer.
@@ -457,6 +470,12 @@ T10.1
 - **Livrables** : `app.py` (nouvel onglet « Category Tree »), helpers purs testables `category_tree(base)` (arbre + compteurs) et `documents_in_category(base, category_id)`, tests TU, fiche `docs/tasks/T9.3_volet_category_tree.md`.
 - **Critères d'acceptation** : l'arbre reflète la table `category` (actives), les compteurs sont corrects, les feuilles listent leurs documents ; `pytest` vert, `pyflakes src` clean.
 - **Dépendances** : T9.2.
+
+## T9.4 — Listes déroulantes de catégories avec niveaux matérialisés (chemin complet)
+- **Objectif** : matérialiser la profondeur des catégories dans les listes déroulantes de l'UI, au lieu du seul libellé. **Choix acté (séance 64, option 2)** : afficher le **chemin complet** « Racine › … › Label » (séparateur ` › `), plutôt qu'une simple indentation — la recherche au clavier du selectbox tape dans la chaîne affichée et les libellés dupliqués deviennent visibles. Un document peut être rattaché à une catégorie de tout niveau (conception confirmée), donc toutes les catégories actives restent proposées.
+- **Livrables** : `app.py` — helper pur testable `category_path_options(base) -> list[tuple[str, int]]` (option affichée « chemin › label » → category_id, catégorie racine en tête de son chemin, tri par chemin) ; application aux trois listes de catégories : « Reclassify » (From/To) et « Reclassify Document » (cible) — la résolution se fait par id via la map option → id (plus besoin de `resolve_category` côté UI, la garde « catégorie active » reste satisfaite par construction) ; tests TU (chemin complet, catégorie racine, catégorie inactive exclue, parent inactif, base absente → []) ; fiche `docs/tasks/T9.4_*.md` ; README si besoin.
+- **Critères d'acceptation** : les trois listes affichent les chemins complets des catégories actives ; la sélection résout le bon category_id (y compris libellés dupliqués à des branches différentes) ; `pytest` vert, `pyflakes src` clean.
+- **Dépendances** : T9.3, T8.5.
 
 ## T10.1 — Revue de code : étude des factorisations nécessaires et application si oui
 - **Objectif** : revue transversale de la base de code (`src/personaldocagent/`, `app.py`, `tests/`) pour étudier si des factorisations sont nécessaires — duplications, responsabilités à clarifier, helpers à extraire — et les appliquer si oui, sans régression. Demandée par l'utilisateur avant l'implémentation de T9.3.

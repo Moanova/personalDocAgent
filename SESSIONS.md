@@ -1219,3 +1219,190 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Conception T8.5 (reclassification unitaire) ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur (le merge reste à sa charge).
+
+---
+
+## 2026-12-18 — Séance 63 (clôture) : PR #2 dev→main mergée, CI verte, main alignée sur dev (gestion de projet)
+
+### Actions réalisées
+- **PR #2 (`dev` → `main`) ouverte par l'utilisateur, CI passée (compileall + pyflakes + 197 tests), mergée par l'utilisateur** : `main` = `28b936f` (« Merge pull request #2 »), alignée avec `dev` = `8b506c2`.
+- **État du projet** : toutes les tâches Terminé sauf **T8.5 « À faire »** (reclassification d'un document unitaire, commande programmatique — conception à faire, fiche `docs/tasks/T8.5_reclassification_unitaire.md`, questions de conception listées).
+- Kanban, fiches, `plan_tests.md` (TU-96 à TU-120), README FR/EN, `conception.md`, SESSIONS.md à jour. `pyflakes src app.py` clean, **197 tests passent**. Commit de clôture pushé sur `dev`.
+
+### Décisions clés
+- Fin de séance 2026-12-18 : projet quasiment terminé hors T8.5.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- Conception T8.5 (reclassification unitaire) : questions listées dans la fiche (signature, idempotence, cible inactive, `is_primary`, historique `valid_to`, journalisation, usages prévus) ; puis implémentation sur feu vert.
+
+---
+
+## 2026-12-28 — Séance 64 : conception T8.5 actée + création T8.6 (conception / gestion de projet)
+
+### Actions réalisées
+- **Conception T8.5 finalisée et actée point par point** avec l'utilisateur, consignée dans `docs/tasks/T8.5_reclassification_unitaire.md` : fonction cœur `reclassify_document(conn, doc_id, to_id) -> dict` dans `classification.py` (factorisée avec `reclassify` via un helper par document), idempotente (no-op `moved=0` si déjà dans la cible), cible inactive refusée, `is_primary` hérité tel quel (premier rattachement en primaire), historique conservé via `valid_to`, commande générique (document « uncategorized » accepté, aucun filtre sur `document.status`), `log_command` ; exposition triple : CLI `reclassify-document --doc-id N --to LABEL`, section UI dans l'onglet Operations après « Reclassify » (tuple doc_id+nom, modale `_confirm_dialog` toujours affichée avec message spécifique cible = catégorie courante), outil LLM avec double garde façon `forget_document` (T7.6). Approche « delta » (Category Tree) écartée. Unicité du libellé de catégorie : gérée par `resolve_category` (erreur « Ambiguous »), aucun changement.
+- **T8.6 créée dans le kanban** (« À faire », EPIC E8, dépendances T6.1, T8.2) : unicité du rattachement primaire par document (`is_primary=1` unique parmi les classements courants `valid_to IS NULL`, rétrogradation des anciennes valeurs), approche applicative retenue (UPDATE avant INSERT dans tous les chemins d'écriture), trigger SQLite écarté. Contexte documenté : multi-primaires atteignable aujourd'hui via T8.3 (`write_record` n'clôture pas l'ancien classement) et T8.2.
+- **Point 6 acté** : le statut `to_archive`/`to_destroy` (workflow de purge non traité dans l'immédiat, jamais alimenté par le code) sera documenté dans `README.md` au moment de l'implémentation.
+
+### Décisions clés
+- T8.5 : no-op idempotent avec message spécifique dans la modale quand cible = catégorie courante ; test de la cible dans la fenêtre d'avertissement (Streamlit ne permet pas de griser une option de selectbox) ; seules les catégories actives dans la liste UI (déjà le cas via `active_category_labels`) et cible inactive refusée côté CLI/cœur (déjà le cas via `resolve_category` + garde `reclassify`).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Implémentation T8.5 sur feu vert utilisateur (fonction cœur + tests, CLI, UI, outil LLM) ; T8.6 en attente derrière.
+
+---
+
+## 2026-12-28 — Séance 64 (suite) : implémentation T8.5 + push dev (implémentation)
+
+### Actions réalisées
+- **T8.5 implémentée** (feu vert utilisateur) :
+  - `classification.py` : factorisation de `reclassify` (T8.2) via `_close_current_row` / `_insert_current_row` / `_move_document` + nouvelle fonction cœur `reclassify_document(conn, doc_id, to_id, now=None) -> dict` (clôture de toutes les lignes courantes, `is_primary` hérité, no-op idempotent `moved=0`, cible inactive/doc_id inconnu → `ValueError`, `log_command`) ;
+  - CLI `reclassify-document --doc-id N --to LABEL` (`cli.py`, exit 1 propre on erreur) ;
+  - outil agent `reclassify_document(doc_id, to_label)` (`interrogation/tools.py` + dispatch/garde dans `agent.py` + règle dans le prompt système `prompts/query.py`), double garde « doc_id mentionné par l'utilisateur » comme `forget_document` ;
+  - UI : helper `current_category_label` + section « Reclassify Document » dans l'onglet Operations après « Reclassify » (selectbox doc tuple id+nom, selectbox cibles actives, modale toujours affichée avec message spécifique cible = catégorie courante).
+- **Tests** : TU-121 à TU-124 (cœur), TU-125 (garde outil), TU-126 (helper UI), TI-15 (CLI bout en bout) — `tests/plan_tests.md` à jour.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **205 tests passent** (197 + 8).
+- **Doc** : README.md / README.en.md (commande `reclassify-document`, volet Operations, note `document.status` `to_archive`/`to_destroy` réservé au futur workflow de purge), fiche T8.5 (journal d'implémentation), kanban T8.5 → « En revue ».
+- **Push `dev`** (instruction explicite) après commit.
+
+### Décisions clés
+- T8.6 (unicité `is_primary=1`) : voie applicative validée par l'utilisateur (UPDATE avant INSERT, trigger écarté) ; reste « À faire ».
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Validation utilisateur de T8.5 (→ Terminé) ; puis T8.6 si souhaité ; PR `dev` → `main` sur instruction explicite.
+
+---
+
+## 2026-12-28 — Séance 64 (clôture) : T8.5 validée par l'utilisateur (→ Terminé) ; question profondeur des catégories (gestion de projet)
+
+### Actions réalisées
+- **T8.5 passée « Terminé »** (validation utilisateur après test, séance 64) : kanban + fiche mises à jour.
+- **Question utilisateur tranchée** : un document peut être rattaché à une catégorie **quel que soit son niveau de profondeur** (ex. « Santé » plutôt que sa feuille « Hospitalisation ») — aucune contrainte de feuille n'existe : `document_category.category_id` référence toute catégorie, `resolve_category`/`export_flat`/`active_category_labels` couvrent toutes les catégories actives sans filtre de `depth`, et les compteurs cumulatifs du volet Category Tree (T9.3) présupposent ce rattachement à tout niveau. Les listes déroulantes (catégories) affichent donc toutes les actives, par conception.
+
+### Décisions clés
+- Rattachement à toute profondeur = comportement voulu, aucun changement.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- T8.6 (unicité `is_primary=1`) en « À faire » ; PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur.
+
+---
+
+## 2026-12-28 — Séance 64 (fin) : création T9.4 (chemins complets dans les listes déroulantes) (gestion de projet)
+
+### Actions réalisées
+- **T9.4 créée au kanban** (« À faire », EPIC E9, dépendances T9.3 + T8.5) : matérialiser les niveaux dans les trois listes déroulantes de catégories (Reclassify From/To, Reclassify Document cible) via le **chemin complet « Racine › … › Label »** — option 2 validée par l'utilisateur (indentation simple écartée : moins bonne recherche au clavier et doublons de libellés invisibles ; sélecteurs en cascade écartés : coût/état Streamlit disproportionné). Livrable : helper `category_path_options(base) -> list[tuple[str, int]]` (option → category_id, résolution par id côté UI), tests TU, fiche.
+
+### Décisions clés
+- Chemin complet avec séparateur ` › ` ; toutes les catégories actives proposées (rattachement à tout niveau confirmé).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- T8.6 et/ou T9.4 en « À faire » ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-28 — Séance 64 (suite 2) : T8.6 passée « En cours », décisions actées (gestion de projet)
+
+### Actions réalisées
+- **T8.6 déplacée « En cours »** ; fiche `docs/tasks/T8.6_unicite_is_primary.md` créée (contexte multi-primaires via T8.3/T8.2, voie applicative validée, trigger écarté).
+
+### Décisions clés
+- Ré-analyse (T8.3) dans une autre catégorie : **rétrogradation seule** de l'ancien primaire (la ligne reste courante, non primaire) — pas de clôture `valid_to`, portée stricte de l'unicité.
+- Données existantes : **unicité aux seules nouvelles écritures**, aucune réparation rétroactive.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Implémentation T8.6 (helper `_demote_other_primaries` + appels dans `write_record`/`reclassify`/`reclassify_document` + tests) ; T9.4 en « À faire ».
+
+---
+
+## 2026-12-28 — Séance 64 (suite 3) : implémentation T8.6 (unicité is_primary) (implémentation)
+
+### Actions réalisées
+- **T8.6 implémentée** : helper `_demote_current_primaries(conn, doc_id)` dans `classification.py`, appelé par `_insert_current_row` quand la ligne insérée est primaire (couvre `reclassify` T8.2 et `reclassify_document` T8.5) + appel explicite dans `write_record` (`pipeline.py`) avant son insertion primaire — ré-analyse : ancien primaire courant rétrogradé, reste courant (décision actée), historique `valid_to` intact, aucune migration des données existantes.
+- **Tests** : TU-127 (`reclassify`), TU-128 (`reclassify_document`, historique intact), TU-129 (`write_record`) — plan_tests.md à jour.
+- **Vérifications** : `py_compile` OK, `pyflakes src` clean, **208 tests passent** (205 + 3).
+- Kanban T8.6 → « En revue » ; fiche à jour.
+
+### Décisions clés
+- Unicité du primaire courant appliquée aux seules nouvelles écritures dans les trois chemins (`write_record`, `reclassify`, `reclassify_document`).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Validation utilisateur T8.6 (→ Terminé) ; T9.4 en « À faire » ; push dev / PR dev→main sur instruction explicite.
+
+---
+
+## 2026-12-28 — Séance 64 (suite 4) : T9.4 passée « En cours » (gestion de projet)
+
+### Actions réalisées
+- **T9.4 déplacée « En cours »** ; fiche `docs/tasks/T9.4_chemins_categories_ui.md` créée. Aucun point de décision bloquant : l'approche chemin complet (option 2) est déjà actée. Défauts proposés pour les détails restants : tri par chemin, libellé simple (pas le chemin) pour la catégorie entre parenthèses dans la liste des documents, séparateur ` › ` non traité dans les libellés.
+
+### Prochaine séance
+- Implémentation T9.4 au feu vert (helper `category_path_options` + 3 selectbox + TU-130).
+
+---
+
+## 2026-12-28 — Séance 64 (suite 5) : implémentation T9.4 (chemins complets dans les listes déroulantes) (implémentation)
+
+### Actions réalisées
+- **T9.4 implémentée** (feu vert) : `category_path_options(base)` dans `app.py` (chemins `Racine › … › Label`, tri par chemin, parent inactif → enfant promu racine, inactives exclues) ; `current_category_id` + `_current_category_row` partagé (comparaison modale cible = courante par id) ; les 3 selectbox de catégories (Reclassify From/To, Reclassify Document cible) affichent les chemins et résolvent par id — `resolve_category` retiré du chemin UI. Liste des documents inchangée (libellé simple entre parenthèses, défaut validé).
+- **Tests** : TU-130 (`category_path_options`, `current_category_id`) — plan_tests.md à jour.
+- **Vérifications** : `py_compile` OK, `pyflakes src app.py` clean, **210 tests passent** (208 + 2).
+- Kanban T9.4 → « En revue » ; fiche, README FR/EN à jour.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Validations T8.6 et T9.4 (→ Terminé) ; push dev / PR dev→main sur instruction explicite.
+
+---
+
+## 2026-12-28 — Séance 64 (clôture finale) : T8.6 et T9.4 validées (→ Terminé), push dev, inventaire des points futurs (gestion de projet)
+
+### Actions réalisées
+- **T8.6 et T9.4 passées « Terminé »** (validation utilisateur) : kanban + fiches mises à jour. Kanban : toutes les tâches Terminé, colonnes « À faire »/« En cours »/« En revue » vides.
+- **Push `dev`** (instruction explicite) : `e1984ce..d3db6ba`.
+- **Inventaire des points laissés pour de futures itérations** (cf. réponse à l'utilisateur) : workflow de purge (`status` `to_archive`/`to_destroy`, documenté dans README), scores de confiance OCR par page non persistés, whitelist de lecture du mode interrogation codée en dur, P2 extraction typée (à trancher sur documents réels), pas d'embeddings (choix acté), extraction XML embarqué Factur-X/camt.053 via le routage.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur (le merge reste à sa charge) ; futures itérations selon les points ci-dessus.
+
+---
+
+## 2026-12-28 — Séance 64 (fin) : document de cadrage des fonctionnalités futures (re-documentation)
+
+### Actions réalisées
+- **`docs/projet/fonctionnalites_futures.md` créé** : liste des 7 évolutions repérées et non retenues pour la version courante, avec un paragraphe d'explication chacune — (1) workflow de purge/archivage `document.status`, (2) extraction typée par schéma JSON (P2, non acté), (3) embeddings (P2 parallèle, écarté par choix acté), (4) scores de confiance OCR par page non persistés, (5) whitelist de lecture du mode interrogation en dur, (6) extraction XML embarqué Factur-X/camt.053 via le routage, (7) champs prévus non renseignés (`issuer.linked_category`, rôles `document_agent` hors émission).
+
+### Prochaine séance
+- Chaque point fera l'objet d'une tâche kanban et d'une décision utilisateur le moment venu ; PR `dev` → `main` sur instruction explicite.
+
+---
+
+## 2026-12-28 — Séance 64 (fin) : réécriture des points 4 et 5 de fonctionnalites_futures.md (re-documentation)
+
+### Actions réalisées
+- **Points 4 (scores de confiance OCR par page) et 5 (whitelist de lecture du mode interrogation) réécrits en détail** dans `docs/projet/fonctionnalites_futures.md` : distinction `conversion` vs `document.confidence` (analyse étape 2), décisions à prendre (colonne JSON, seuil d'alerte) ; pour la whitelist, détail des champs exposés/filtres/regex `_SNAKE_KEY`, ce qui n'est pas interrogeable, exclusion volontaire de `source_file`, et la recommandation d'évoluer au cas par cas plutôt qu'un pilotage libre par config.

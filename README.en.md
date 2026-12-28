@@ -2,7 +2,7 @@
 
 > French version: [README.md](README.md)
 
-Python application indexing the documents stored in a private individual or household space (administrative, intellectual and everyday documents) to find, describe and organize them.
+Personal local agent for document classification and querying : Python application indexing the documents stored in a private individual or household space (administrative, intellectual and everyday documents) to find, describe and organize them.
 
 Design principles (detailed in `docs/conception/conception.md`, in French): single-file SQLite database, no server; deterministic Python pipeline with agent-driven Mistral steps (OCR, content analysis); file-system access perimeter in deny by default; prompts versioned in the source code.
 
@@ -74,12 +74,15 @@ Placed before the subcommand:
 | `init-db` | \u2014 | Create the SQLite database from the schema (`src/personaldocagent/db/schema.sql`). |
 | `load-tree` | \u2014 | Load the YAML seed of the classification tree (`config/classification.yaml`). |
 | `reclassify` | `--from "A" --to "B" [--deactivate-source]` | Mass reclassification (deterministic, no model call): moves all documents of category `A` to category `B` (labels, not ids), keeping the history (`classification_date`/`valid_to`). `--deactivate-source` also marks the source category inactive (merge). |
+| `reclassify-document` | `--doc-id N --to \"B\"` | **Unit** reclassification (T8.5): moves a single document to the target category `B` (label of an active category), keeping the history (`valid_to` on the old current classification; `is_primary` inherited). Idempotent: already in the target → nothing moved. Also exposed in the UI (Operations tab) and as a `query` agent tool (`reclassify_document`), with a double guard. |
 | `review` | — | Targeted rework (loop E6): re-analyzes only the documents flagged by `pending_review()` (unknown issuer or confidence below threshold), replays issuer matching and rewrites the record; report "re-analyzed / still pending / failed". |
 | `pipeline` | `--analyze` | Index the documents of the allowed perimeter: step 0 acquisition (direct read or Mistral OCR depending on `config/routing.yaml`), step 1 saving of the documents and their extracted text into the database. With `--analyze`: step 2 model-driven content analysis, issuer matching, full record writing and quality report. |
 | `query` | `--ask "..."` | Query the collection in natural language; answers are anchored to documents (doc_id + title) and written in the language set by `config/agents.yaml` (`query_answer_language`). Without `--ask`, interactive session (end with `exit`, `quit` or Ctrl-D). History in `data/query_history.json`, query journal in `data/query.log`. **Bounded context memory**: beyond a threshold (number of exchanges or tokens of the last call, `agents.yaml`), the older history is compacted into a thematic summary placed at the top of the history; recent exchanges stay verbatim. |
 | `reset-query` | — | Clear the `query` conversation memory (`data/query_history.json` + sidecar `data/query_usage.json`). Idempotent. |
 | `forget` | `--doc-id N` | Forget a document: purge the database (cascade, FTS included) and exclude its source file from future re-ingestion (`exclusions:` of `perimeter_access.yaml`, written before deletion); the physical file is never touched. Audit in `data/forget.log`. Also exposed as a `query` agent tool (`forget_document`), with a double guard. |
-| `ui` | — | Launch the local Streamlit UI (`app.py`), **bound to 127.0.0.1 only** (`--server.address` accepts only that value; Streamlit has no native authentication). Tabs: Administration (init-db, reset-query, load-tree, validated editing of `config/` files), Operations (pipeline/analysis in background, review, reclassify, forget), Conversation (chat with the query agent), Querying (predefined read-only SQL queries, `config/predefined_queries.json`), Category Tree (tree of active categories with cumulative counts of currently classified documents, documents listed at the leaves). |
+| `ui` | — | Launch the local Streamlit UI (`app.py`), **bound to 127.0.0.1 only** (`--server.address` accepts only that value; Streamlit has no native authentication). Tabs: Administration (init-db, reset-query, load-tree, validated editing of `config/` files), Operations (pipeline/analysis in background, review, reclassify, reclassify-document (category dropdowns with full paths), forget), Conversation (chat with the query agent), Querying (predefined read-only SQL queries, `config/predefined_queries.json`), Category Tree (tree of active categories with cumulative counts of currently classified documents, documents listed at the leaves). |
+
+> **Note on `document.status`**: the `status` column (`active` / `to_archive` / `to_destroy`) is a lifecycle field reserved for future sorting and purges (records management); no code workflow sets it yet — documents are created `active` and `forget` purges directly.
 
 ### Examples
 
@@ -119,6 +122,11 @@ uv run pytest -q
 - `.github/workflows/` : CI (triggered only on pull requests to `main`)
 - `LICENSE` : AGPL-3.0 license
 - `NOTICE` : project copyright notice
+
+## Learning content
+
+- Elementary RAG built upon SQLite and FTS5 
+- Streamlit Front-end
 
 ## License
 

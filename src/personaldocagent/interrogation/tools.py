@@ -6,9 +6,10 @@
 # Design       : TSC + Mistral Vibe
 # Build        : Mistral Vibe
 # -------------------------------------------------------------------
-"""Tools exposed to the query agent: four read-only tools (never any file path) and
-forget_document, the single side-effect tool (T7.6: purge from the database + exclude
-the source file from future indexing, never touching the physical file)."""
+"""Tools exposed to the query agent: four read-only tools (never any file path) and two
+side-effect tools: forget_document (T7.6: purge from the database + exclude the source file
+from future indexing, never touching the physical file) and reclassify_document (T8.5: move
+one document to a target category, history kept)."""
 
 import re
 import sqlite3
@@ -16,6 +17,8 @@ from pathlib import Path
 
 import yaml
 
+from ..classification import reclassify_document as _reclassify_document
+from ..classification import resolve_category
 from ..config import PerimeterConfig, log_config_usage
 from ..journal import append_log, log_command
 from ..contracts import SearchFilters
@@ -176,6 +179,19 @@ def _add_exclusion(config_dir: Path, source_file: str) -> bool:
     reloaded = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     PerimeterConfig(**reloaded)
     return True
+
+
+def reclassify_document(conn: sqlite3.Connection, doc_id: int, to_label: str) -> dict:
+    """Reclassify a single document by doc_id into a target category label (T8.5, side-effect tool).
+
+    The label is resolved among active categories (resolve_category: unknown/ambiguous -> ValueError);
+    the move itself (history kept, idempotent) is the core reclassify_document of classification.py,
+    journalisé via log_command. Unknown doc_id or inactive target -> ValueError.
+    """
+    to_id, resolved = resolve_category(conn, to_label)
+    report = _reclassify_document(conn, doc_id, to_id)
+    report["to_label"] = resolved
+    return report
 
 
 def _log_forget(doc_id: int, title: str, source_file: str, question: str, journal: Path = DEFAULT_FORGET_LOG) -> None:

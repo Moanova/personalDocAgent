@@ -236,3 +236,47 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 |---|---|---|---|
 | TU-119 | T9.3 (revu séance 60) | `category_tree` : arbre imbriqué depuis `category` (actives), trié par libellé ; compteurs au classement courant **cumulatifs** (nœud + descendants) ; catégorie inactive exclue (enfant promu racine) ; base absente → [] | `tests/unit/test_app.py` |
 | TU-120 | T9.3 | `documents_in_category` : (doc_id, title) du classement courant (`valid_to IS NULL`), triés par doc_id ; classements clôturés exclus ; base absente → [] | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-121 | T8.5 | `reclassify_document` : déplacement unitaire, anciennes lignes courantes clôturées (`valid_to`), is_primary hérité du primaire, rapport `{doc_id, to, moved, from}` | `tests/unit/test_classification.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-122 | T8.5 | `reclassify_document` idempotent : déjà dans la cible → `moved=0`, aucune écriture | `tests/unit/test_classification.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-123 | T8.5 | `reclassify_document` document sans classement → insertion directe `is_primary=1`, `from=[]` | `tests/unit/test_classification.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-124 | T8.5 | `reclassify_document` gardes : doc_id inconnu, cible inconnue, cible inactive → ValueError | `tests/unit/test_classification.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-125 | T8.5 | Outil agent `reclassify_document` : double garde (doc_id mentionné par l'utilisateur) via `ask()` ; déplacement effectif quand mentionné | `tests/unit/test_query_agent.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-126 | T8.5 | `current_category_label` (UI) : libellé du classement courant (primaire d'abord) ; sans classement → None ; base absente → None | `tests/unit/test_app.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TI-15 | T8.5 | CLI `reclassify-document --doc-id --to` bout en bout : déplacement + historique conservé + rapport, idempotence (2e run = no-op), label/doc_id inconnu → exit 1 | `tests/integration/test_cli_reclassify_document.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-127 | T8.6 | `reclassify` déplace une ligne primaire → autres primaires courants du document rétrogradés (`is_primary=0`), un seul primaire courant | `tests/unit/test_classification.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-128 | T8.6 | `reclassify_document` sur multi-primaires legacy → une seule ligne courante primaire ; lignes historiques (`valid_to`) inchangées | `tests/unit/test_classification.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-129 | T8.6 | `write_record` ré-analyse dans une autre catégorie → ancien primaire courant rétrogradé (reste courant), nouvelle ligne = unique primaire | `tests/unit/test_write_record.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-130 | T9.4 | `category_path_options` : chemins complets « Racine › … › Label » triés, parent inactif → enfant promu racine, inactives exclues, base absente → [] ; `current_category_id` : id du classement courant (primaire d'abord) | `tests/unit/test_app.py` |

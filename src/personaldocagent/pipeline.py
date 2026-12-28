@@ -19,7 +19,7 @@ from pathlib import Path
 from .acquisition import ocr
 from .acquisition.direct_read import read_direct
 from .analysis import analyze
-from .classification import export_flat, load_tree
+from .classification import _demote_current_primaries, export_flat, load_tree
 from .config import AnalysisPolicy, Config, load_config
 from .contracts import AcquisitionResult, AnalysisRecord, WriteResult
 from .db.connection import connect, init_db
@@ -170,6 +170,7 @@ def write_record(conn: sqlite3.Connection, doc_id: int, record: AnalysisRecord) 
         (doc_id, record.category_id),
     ).fetchone()
     if current_cat is None:
+        _demote_current_primaries(conn, doc_id)
         conn.execute(
             "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
             " VALUES (?, ?, 1, ?, NULL)",

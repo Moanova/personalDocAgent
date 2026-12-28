@@ -182,6 +182,69 @@ def document_options(base: Path) -> list[tuple[int, str]]:
         return []
 
 
+def _current_category_row(base: Path, doc_id: int):
+    """(category_id, label) of the document's current classification (valid_to IS NULL), primary
+    row first; None when there is none or the base is missing/unreadable."""
+    base = Path(base)
+    if not base.is_file():
+        return None
+    try:
+        rows = query_ro(
+            base,
+            """
+            SELECT c.category_id, c.label FROM document_category dc
+            JOIN category c ON c.category_id = dc.category_id
+            WHERE dc.doc_id = ? AND dc.valid_to IS NULL
+            ORDER BY dc.is_primary DESC, dc.classification_date DESC
+            """,
+            (doc_id,),
+        )
+        return (rows[0][0], rows[0][1]) if rows else None
+    except sqlite3.Error:
+        return None
+
+
+def current_category_id(base: Path, doc_id: int) -> int | None:
+    """category_id of the document's current classification (primary row first); None if none (T9.4)."""
+    row = _current_category_row(base, doc_id)
+    return row[0] if row else None
+
+
+def current_category_label(base: Path, doc_id: int) -> str | None:
+    """Label of the document's current classification (valid_to IS NULL), primary row first;
+    None when the document has no current classification. Missing/unreadable base -> None."""
+    row = _current_category_row(base, doc_id)
+    return row[1] if row else None
+
+
+def category_path_options(base: Path) -> list[tuple[str, int]]:
+    """Active categories as (display option, category_id) with the full path materialized:
+    "Root › … › Label" (separator " › "); a root category is its own label. A node whose parent
+    is inactive is promoted to root (same rule as category_tree, T9.3). Sorted by display
+    option. Resolution is by id via the option -> id map, so labels containing the separator
+    stay unambiguous. Missing/unreadable base -> []."""
+    base = Path(base)
+    if not base.is_file():
+        return []
+    try:
+        rows = query_ro(base, "SELECT category_id, parent_id, label FROM category WHERE active = 1")
+    except sqlite3.Error:
+        return []
+    labels = {r[0]: r[2] for r in rows}
+    parent = {r[0]: r[1] for r in rows}
+
+    def path_of(cid: int) -> str:
+        parts = []
+        cur = cid
+        while cur is not None and cur in labels:
+            parts.append(labels[cur])
+            cur = parent[cur]
+        return " › ".join(reversed(parts))
+
+    options = sorted(((path_of(r[0]), r[0]) for r in rows), key=lambda t: t[0])
+    return options
+
+
 def category_tree(base: Path) -> list[dict]:
     """Active categories of the base as a nested tree: [{id, label, count, children: [...]}],
     sorted by label at each level. count = documents at the current classification
@@ -573,15 +636,20 @@ def main() -> None:
         st.divider()
 
         st.subheader("Reclassify")
-        labels = active_category_labels(base)
-        from_label = (
-            st.selectbox("From", with_blank_option(labels), index=0, help="Source category (type to filter)")
-            if labels
+        cat_options = category_path_options(base)
+        option_to_id = {opt: cid for opt, cid in cat_options}
+        from_opt = (
+            st.selectbox(
+                "From", with_blank_option([o for o, _ in cat_options]), index=0, help="Source category (type to filter)"
+            )
+            if cat_options
             else None
         )
-        to_label = (
-            st.selectbox("To", with_blank_option(labels), index=0, help="Target category (type to filter)")
-            if labels
+        to_opt = (
+            st.selectbox(
+                "To", with_blank_option([o for o, _ in cat_options]), index=0, help="Target category (type to filter)"
+            )
+            if cat_options
             else None
         )
         deactivate = st.checkbox(
@@ -594,20 +662,86 @@ def main() -> None:
                 width=250,
                 help="Move all documents of the source category to the target category",
             )
-            and from_label
-            and to_label
+            and from_opt
+            and to_opt
         ):
-            from personaldocagent.classification import reclassify, resolve_category
+            from personaldocagent.classification import reclassify
 
             conn = connect(base)
             try:
-                from_id, from_l = resolve_category(conn, from_label)
-                to_id, to_l = resolve_category(conn, to_label)
-                report = reclassify(conn, from_id, to_id, deactivate_source=deactivate)
+                report = reclassify(
+                    conn, option_to_id[from_opt], option_to_id[to_opt], deactivate_source=deactivate
+                )
             except ValueError as exc:
                 st.error(str(exc))
             else:
-                st.success(f"{report['moved']} document(s) moved from '{from_l}' to '{to_l}'")
+                st.success(f"{report['moved']} document(s) moved from '{from_opt}' to '{to_opt}'")
+            finally:
+                conn.close()
+
+        st.divider()
+
+        st.subheader("Reclassify Document")
+        doc_options = document_options(base)
+        doc_label_to_id = {label: doc_id for doc_id, label in doc_options}
+        doc_choice = (
+            st.selectbox(
+                "Document to reclassify",
+                with_blank_option(list(doc_label_to_id)),
+                index=0,
+                help="Documents of the application database (type to filter)",
+            )
+            if doc_options
+            else None
+        )
+        cat_options = category_path_options(base)
+        cat_option_to_id = {opt: cid for opt, cid in cat_options}
+        target_opt = (
+            st.selectbox(
+                "Target category",
+                with_blank_option([o for o, _ in cat_options]),
+                index=0,
+                help="Active target category (type to filter)",
+            )
+            if cat_options
+            else None
+        )
+        if (
+            st.button(
+                "Launch Reclassification",
+                width=250,
+                help="Move the selected document to the target category",
+            )
+            and doc_choice
+            and target_opt
+        ):
+            st.session_state["confirm"] = "reclassify_document"
+        current_id = current_category_id(base, doc_label_to_id[doc_choice]) if doc_choice else None
+        current_label = current_category_label(base, doc_label_to_id[doc_choice]) if doc_choice else None
+        if doc_choice and target_opt and current_id == cat_option_to_id[target_opt]:
+            dialog_body = (
+                f"The target category '{target_opt}' is already the current category of '{doc_choice}'"
+                f" ('{current_label}'): no document will be moved (no-op)."
+            )
+        else:
+            dialog_body = (
+                f"Move '{doc_choice}' to '{target_opt}'?"
+                " The current classification is closed (history kept) and a new one is created."
+            )
+        dialog_choice = _confirm_dialog(st, "reclassify_document", "Reclassify document?", dialog_body)
+        if dialog_choice == "confirm" and doc_choice and target_opt:
+            from personaldocagent.classification import reclassify_document
+
+            conn = connect(base)
+            try:
+                report = reclassify_document(conn, doc_label_to_id[doc_choice], cat_option_to_id[target_opt])
+            except ValueError as exc:
+                st.error(str(exc))
+            else:
+                if report["moved"]:
+                    st.success(f"Document {report['doc_id']} moved to '{target_opt}'")
+                else:
+                    st.info(f"Document {report['doc_id']} is already in '{target_opt}'; nothing moved")
             finally:
                 conn.close()
 

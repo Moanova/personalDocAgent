@@ -16,12 +16,14 @@
     - label: Famille
       children:
         - label: Actes etlivrets
+        - label: Actes et livrets
         - label: Scolarité des enfants
 
 - label: Santé
   children:
     - label: Sécurité sociale
     - label: Mutuelle complémentaire
+    - label: Mutuelle complémentaire de santé
     - label: Médecins et soins
     - label: Pharmacie
     - label: Hospitalisation

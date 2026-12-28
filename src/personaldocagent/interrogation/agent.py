@@ -115,6 +115,25 @@ TOOL_SPECS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "reclassify_document",
+            "description": (
+                "Reclassify a single document: move it to a target category (label of an active "
+                "category), keeping the classification history. Only on explicit user request, with "
+                "the doc_id the user mentioned in this conversation."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "doc_id": {"type": "integer"},
+                    "to_label": {"type": "string"},
+                },
+                "required": ["doc_id", "to_label"],
+            },
+        },
+    },
 ]
 
 _TOOLS = {
@@ -148,6 +167,20 @@ def _call_forget_document(conn, args: dict, messages: list, config_dir) -> dict:
         (str(m.get("content") or "") for m in reversed(messages) if m.get("role") == "user"), ""
     )
     return query_tools.forget_document(conn, doc_id, Path(config_dir), question=question)
+
+
+def _call_reclassify_document(conn, args: dict, messages: list) -> dict:
+    """Dispatch of the side-effect tool reclassify_document (T8.5), with its user-mention guard:
+    the doc_id must appear as a standalone integer in a user message (same guard as forget_document)."""
+    doc_id = args.get("doc_id")
+    to_label = args.get("to_label")
+    if not isinstance(doc_id, int) or not _doc_id_mentioned_by_user(doc_id, messages):
+        return {
+            "error": "reclassify_document requires the doc_id to have been mentioned by the user in this conversation"
+        }
+    if not isinstance(to_label, str) or not to_label.strip():
+        return {"error": "reclassify_document requires a target category label (to_label)"}
+    return query_tools.reclassify_document(conn, doc_id, to_label)
 
 
 def _content_to_text(content) -> str:
@@ -365,12 +398,14 @@ def ask(
             return answer
         for tc in tool_calls:
             name = tc.function.name
-            if name not in _TOOLS and name != "forget_document":
+            if name not in _TOOLS and name not in ("forget_document", "reclassify_document"):
                 raise ValueError(f"unknown tool: {name}")
             args = json.loads(tc.function.arguments or "{}")
             try:
                 if name == "forget_document":
                     result = _call_forget_document(conn, args, messages, config_dir)
+                elif name == "reclassify_document":
+                    result = _call_reclassify_document(conn, args, messages)
                 else:
                     result = _TOOLS[name](conn, **args)
             except (ValueError, TypeError) as exc:
