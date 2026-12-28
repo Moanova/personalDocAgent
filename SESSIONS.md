@@ -1399,3 +1399,10 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Chaque point fera l'objet d'une tâche kanban et d'une décision utilisateur le moment venu ; PR `dev` → `main` sur instruction explicite.
+
+---
+
+## 2026-12-28 — Séance 64 (fin) : réécriture des points 4 et 5 de fonctionnalites_futures.md (re-documentation)
+
+### Actions réalisées
+- **Points 4 (scores de confiance OCR par page) et 5 (whitelist de lecture du mode interrogation) réécrits en détail** dans `docs/projet/fonctionnalites_futures.md` : distinction `conversion` vs `document.confidence` (analyse étape 2), décisions à prendre (colonne JSON, seuil d'alerte) ; pour la whitelist, détail des champs exposés/filtres/regex `_SNAKE_KEY`, ce qui n'est pas interrogeable, exclusion volontaire de `source_file`, et la recommandation d'évoluer au cas par cas plutôt qu'un pilotage libre par config.

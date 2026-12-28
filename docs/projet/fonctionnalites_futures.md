@@ -16,11 +16,15 @@ Encodage des documents par un modèle d'embedding (mistral-embed) avec table de 
 
 ## 4. Scores de confiance OCR par page
 
-Lors de la voie OCR (T2.2), les scores de confiance par page renvoyés par l'API ne sont persistés nulle part : ni `AcquisitionResult` ni la table `conversion` n'ont de colonne dédiée. Point de conception ouvert depuis la séance 2. À trancher : colonne JSON dédiée dans `conversion`, et usage éventuel (seuil de relecture manuelle, pondération du texte extrait).
+Lors de la voie OCR (T2.2), `acquisition/ocr.py::convert()` aplati la réponse de `ocr.process(model="mistral-ocr-latest", ...)` en un seul texte (pages triées par `index`, `markdown` joints) : les métadonnées de confiance par page renvoyées par l'API sont jetées à ce moment-là. Rien n'est persisté côté OCR — la table `conversion` ne contient que `extracted_text`, `model`, `conversion_date`, et `AcquisitionResult` n'a pas de champ dédié. Ne pas confondre avec `document.confidence` : ce score existe mais celui de l'**analyse** (étape 2, renseigné par le modèle dans l'`AnalysisRecord`), pas celui de l'OCR. Point de conception ouvert depuis la séance 2.
 
-## 5. Whitelist de lecture du mode interrogation pilotée par la configuration
+**Utilité** : détecter les pages mal reconnues (scans de travers, tableaux, tampons) pour une relecture manuelle ciblée ou une pondération, plutôt que de traiter tout le texte extrait comme également fiable. **Décisions à prendre si on le fait** : colonne JSON dédiée dans `conversion` (ex. `page_confidences`), champ dans `AcquisitionResult`, et politique d'usage (seuil d'alerte dans le rapport `pipeline` ?).
 
-La liste blanche des champs lisibles par l'agent d'interrogation est codée en dur dans `interrogation/tools.py` (colonnes des SELECT, clés de filtres de `_build_where`, regex `_SNAKE_KEY` de l'agrégat). Point ouvert depuis la séance 19 : élargir les champs exposés (`attributes`, `confidence`, sujets, catégories) ou piloter la whitelist par un YAML de config. Non retenu pour l'instant. `source_file` restera exclu par conception (règle « aucun chemin de fichier exposé »).
+## 5. Whitelist de lecture du mode interrogation (codée en dur, à discuter)
+
+L'agent d'interrogation ne voit qu'une liste blanche de champs, codée en dur dans `interrogation/tools.py` : `search_documents` ne renvoie que `doc_id, dc_title, dc_date, dc_type, status, issuer` ; les filtres de `_build_where` n'acceptent que `issuer_id`, `category_id`, `date_from`, `date_to`, `dc_type`, `status`, `keyword` (sujets) ; `aggregate` ne somme que les clés JSON de `attributes` validées par la regex `_SNAKE_KEY` (`^[a-z][a-z0-9_]*$`), toute autre clé étant rejetée. `source_file` est délibérément exclu partout (règle de conception « l'agent n'a jamais de chemins de fichiers », prompt système + code).
+
+**Ce qui n'est donc pas interrogeable aujourd'hui** : `dc_identifier`, `dc_language`, `dc_rights`, `reference`, `confidence`, la catégorie en clair dans les résultats (seul `category_id` est filtrable), et les valeurs de `attributes` autrement que par somme. **Point ouvert depuis la séance 19** : élargir la whitelist (`attributes`, `confidence`, sujets, catégories en clair) ou la piloter par un YAML de config — non retenu pour l'instant. La whitelist joue un double rôle de sécurité et de sobriété (surface d'exposition maîtrisée, requêtes pas trop larges) : la bonne pratique serait de la faire évoluer au cas par cas, chaque ajout justifié, plutôt qu'un pilotage entièrement libre par config.
 
 ## 6. Extraction XML embarqué (Factur-X, camt.053) via la table de routage
 
