@@ -124,6 +124,7 @@ Compléter les champs et tables non renseignés en l'état du code (`document` :
 | T8.3 | Commande CLI de reprise ciblée (boucle E6 du `modèleTraitement.mmd` : relancer l'analyse des documents signalés par `pending_review()`) | T4.3, T6.3 |
 | T8.4 | Sécurisation du chargement de la config : épinglage par variable d'environnement + audit (journalisation déjà en place) | T1.4 |
 | T8.5 | Reclassification d'un document unitaire (`doc_id` → catégorie cible), commande purement programmatique (étude/conception) | T8.2 |
+| T8.6 | Unicité du rattachement primaire par document : `is_primary=1` unique parmi les classements courants (`valid_to IS NULL`), rétrogradation des anciennes valeurs à 0 | T6.1, T8.2 |
 
 
 ## E9 — UI locale d'administration et d'utilisation (Streamlit)
@@ -150,6 +151,7 @@ Revue transversale de la base de code (`src/personaldocagent/`, `app.py`, `tests
 
 ## À faire
 T8.5
+T8.6
 
 
 ## En cours
@@ -438,6 +440,13 @@ T10.1
 - **Livrables** : conception actée (fiche), puis implémentation + tests si feu vert ; CLI/UI si décidé.
 - **Critères d'acceptation** : conception validée point par point avec l'utilisateur ; si implémentée : idempotente, historique conservé, `pytest` vert, `pyflakes src` clean.
 - **Dépendances** : T8.2.
+
+## T8.6 — Unicité du rattachement primaire par document
+- **Objectif** : garantir qu'un document n'a **qu'un seul** rattachement courant (`document_category.valid_to IS NULL`) avec `is_primary = 1`, en rétrogradant à 0 les éventuelles autres lignes primaires courantes. Contexte : l'invariant n'existe pas aujourd'hui — `write_record` insère `is_primary=1` sans clôturer l'ancien classement (via la reprise ciblée T8.3, un document ré-analysé dans une autre catégorie peut avoir deux primaires courants), `reclassify` propage `is_primary` tel quel, et aucune contrainte du schéma ne l'impose. La contrainte ne porte que sur les lignes courantes ; l'historique (`valid_to` non NULL) reste intact.
+- **Choix acté** : approche **applicative** (recommandée) — avant chaque insertion d'une ligne courante primaire, `UPDATE document_category SET is_primary = 0 WHERE doc_id = ? AND is_primary = 1 AND valid_to IS NULL`, à appliquer dans tous les chemins d'écriture (`write_record`, `reclassify`, `reclassify_document` de T8.5). Un trigger SQLite est écarté (migration des bases existantes, changement de comportement de T8.2).
+- **Livrables** : modification des chemins d'écriture de `document_category`, tests unitaires (un seul primaire courant après chaque opération, historique non touché), fiche `docs/tasks/T8.6_*.md`, kanban.
+- **Critères d'acceptation** : unicité vérifiée après `write_record`, `reclassify` et `reclassify_document` ; lignes historiques inchangées ; `pytest` vert, `pyflakes src` clean.
+- **Dépendances** : T6.1, T8.2.
 
 ## T9.1 — UI Streamlit d'administration et d'utilisation
 - **Objectif** : fournir une UI simple, personnelle et locale (Streamlit) adossée aux points d'entrée existants : (1) initialisation de la base (`init_db`) ; (2) édition des fichiers YAML de la config — dans le respect de la config épinglée (T8.4), chaque modification étant tracée par les empreintes de `data/config_usage.log` ; (3) lancement du pipeline puis de l'analyse (`run` + `analyze_base(..., persist=True)`) ; (4) interrogation en langage naturel (chat `ask()`, historique `data/query_history.json`) ; (5) requêtes SQL prédéfinies (dictionnaire nom → `SELECT` en dur, connexion `mode=ro`).

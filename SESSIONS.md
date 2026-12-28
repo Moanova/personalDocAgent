@@ -1237,3 +1237,21 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Conception T8.5 (reclassification unitaire) : questions listées dans la fiche (signature, idempotence, cible inactive, `is_primary`, historique `valid_to`, journalisation, usages prévus) ; puis implémentation sur feu vert.
+
+---
+
+## 2026-12-28 — Séance 64 : conception T8.5 actée + création T8.6 (conception / gestion de projet)
+
+### Actions réalisées
+- **Conception T8.5 finalisée et actée point par point** avec l'utilisateur, consignée dans `docs/tasks/T8.5_reclassification_unitaire.md` : fonction cœur `reclassify_document(conn, doc_id, to_id) -> dict` dans `classification.py` (factorisée avec `reclassify` via un helper par document), idempotente (no-op `moved=0` si déjà dans la cible), cible inactive refusée, `is_primary` hérité tel quel (premier rattachement en primaire), historique conservé via `valid_to`, commande générique (document « uncategorized » accepté, aucun filtre sur `document.status`), `log_command` ; exposition triple : CLI `reclassify-document --doc-id N --to LABEL`, section UI dans l'onglet Operations après « Reclassify » (tuple doc_id+nom, modale `_confirm_dialog` toujours affichée avec message spécifique cible = catégorie courante), outil LLM avec double garde façon `forget_document` (T7.6). Approche « delta » (Category Tree) écartée. Unicité du libellé de catégorie : gérée par `resolve_category` (erreur « Ambiguous »), aucun changement.
+- **T8.6 créée dans le kanban** (« À faire », EPIC E8, dépendances T6.1, T8.2) : unicité du rattachement primaire par document (`is_primary=1` unique parmi les classements courants `valid_to IS NULL`, rétrogradation des anciennes valeurs), approche applicative retenue (UPDATE avant INSERT dans tous les chemins d'écriture), trigger SQLite écarté. Contexte documenté : multi-primaires atteignable aujourd'hui via T8.3 (`write_record` n'clôture pas l'ancien classement) et T8.2.
+- **Point 6 acté** : le statut `to_archive`/`to_destroy` (workflow de purge non traité dans l'immédiat, jamais alimenté par le code) sera documenté dans `README.md` au moment de l'implémentation.
+
+### Décisions clés
+- T8.5 : no-op idempotent avec message spécifique dans la modale quand cible = catégorie courante ; test de la cible dans la fenêtre d'avertissement (Streamlit ne permet pas de griser une option de selectbox) ; seules les catégories actives dans la liste UI (déjà le cas via `active_category_labels`) et cible inactive refusée côté CLI/cœur (déjà le cas via `resolve_category` + garde `reclassify`).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Implémentation T8.5 sur feu vert utilisateur (fonction cœur + tests, CLI, UI, outil LLM) ; T8.6 en attente derrière.
