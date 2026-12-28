@@ -1374,3 +1374,18 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Validations T8.6 et T9.4 (→ Terminé) ; push dev / PR dev→main sur instruction explicite.
+
+---
+
+## 2026-12-28 — Séance 64 (clôture finale) : T8.6 et T9.4 validées (→ Terminé), push dev, inventaire des points futurs (gestion de projet)
+
+### Actions réalisées
+- **T8.6 et T9.4 passées « Terminé »** (validation utilisateur) : kanban + fiches mises à jour. Kanban : toutes les tâches Terminé, colonnes « À faire »/« En cours »/« En revue » vides.
+- **Push `dev`** (instruction explicite) : `e1984ce..d3db6ba`.
+- **Inventaire des points laissés pour de futures itérations** (cf. réponse à l'utilisateur) : workflow de purge (`status` `to_archive`/`to_destroy`, documenté dans README), scores de confiance OCR par page non persistés, whitelist de lecture du mode interrogation codée en dur, P2 extraction typée (à trancher sur documents réels), pas d'embeddings (choix acté), extraction XML embarqué Factur-X/camt.053 via le routage.
+
+### Blocages
+- Aucun (`BLOCKERS.md` non créé).
+
+### Prochaine séance
+- PR `dev` → `main` (CI) sur instruction explicite de l'utilisateur (le merge reste à sa charge) ; futures itérations selon les points ci-dessus.
