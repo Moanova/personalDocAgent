@@ -1312,3 +1312,20 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - T8.6 et/ou T9.4 en « À faire » ; PR `dev` → `main` (CI) sur instruction explicite.
+
+---
+
+## 2026-12-28 — Séance 64 (suite 2) : T8.6 passée « En cours », décisions actées (gestion de projet)
+
+### Actions réalisées
+- **T8.6 déplacée « En cours »** ; fiche `docs/tasks/T8.6_unicite_is_primary.md` créée (contexte multi-primaires via T8.3/T8.2, voie applicative validée, trigger écarté).
+
+### Décisions clés
+- Ré-analyse (T8.3) dans une autre catégorie : **rétrogradation seule** de l'ancien primaire (la ligne reste courante, non primaire) — pas de clôture `valid_to`, portée stricte de l'unicité.
+- Données existantes : **unicité aux seules nouvelles écritures**, aucune réparation rétroactive.
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Implémentation T8.6 (helper `_demote_other_primaries` + appels dans `write_record`/`reclassify`/`reclassify_document` + tests) ; T9.4 en « À faire ».
