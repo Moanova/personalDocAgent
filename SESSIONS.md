@@ -1329,3 +1329,22 @@ Dans mistralai 3.x, `AssistantMessage.content` est `str | list[TextChunk]` : ave
 
 ### Prochaine séance
 - Implémentation T8.6 (helper `_demote_other_primaries` + appels dans `write_record`/`reclassify`/`reclassify_document` + tests) ; T9.4 en « À faire ».
+
+---
+
+## 2026-12-28 — Séance 64 (suite 3) : implémentation T8.6 (unicité is_primary) (implémentation)
+
+### Actions réalisées
+- **T8.6 implémentée** : helper `_demote_current_primaries(conn, doc_id)` dans `classification.py`, appelé par `_insert_current_row` quand la ligne insérée est primaire (couvre `reclassify` T8.2 et `reclassify_document` T8.5) + appel explicite dans `write_record` (`pipeline.py`) avant son insertion primaire — ré-analyse : ancien primaire courant rétrogradé, reste courant (décision actée), historique `valid_to` intact, aucune migration des données existantes.
+- **Tests** : TU-127 (`reclassify`), TU-128 (`reclassify_document`, historique intact), TU-129 (`write_record`) — plan_tests.md à jour.
+- **Vérifications** : `py_compile` OK, `pyflakes src` clean, **208 tests passent** (205 + 3).
+- Kanban T8.6 → « En revue » ; fiche à jour.
+
+### Décisions clés
+- Unicité du primaire courant appliquée aux seules nouvelles écritures dans les trois chemins (`write_record`, `reclassify`, `reclassify_document`).
+
+### Blocages
+- Aucun.
+
+### Prochaine séance
+- Validation utilisateur T8.6 (→ Terminé) ; T9.4 en « À faire » ; push dev / PR dev→main sur instruction explicite.

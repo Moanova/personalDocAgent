@@ -336,3 +336,59 @@ def test_reclassify_document_guards(conn, seed):
     conn.commit()
     with pytest.raises(ValueError, match="inactive"):
         reclassify_document(conn, d1, banque)
+
+
+def test_reclassify_demotes_other_current_primaries(conn, seed):
+    """TU-127 (T8.6): reclassify déplace une ligne primaire -> les autres primaires courants
+    du document sont rétrogradés (is_primary=0), un seul primaire courant reste."""
+    from personaldocagent.classification import reclassify
+
+    load_tree(conn, seed)
+    d1 = _doc(conn, "a.pdf")
+    rel = _classify(conn, d1, "Relevés de compte", is_primary=1)
+    _classify(conn, d1, "Finances", is_primary=1, date="2026-01-02")
+    banque = conn.execute("SELECT category_id FROM category WHERE label = 'Banque'").fetchone()[0]
+    reclassify(conn, rel, banque, now="2026-06-01T00:00:00+00:00")
+    rows = conn.execute(
+        "SELECT category_id, is_primary, valid_to FROM document_category WHERE doc_id = ? AND valid_to IS NULL",
+        (d1,),
+    ).fetchall()
+    primaries = [r for r in rows if r["is_primary"] == 1]
+    assert len(primaries) == 1 and primaries[0]["category_id"] == banque
+    other = next(r for r in rows if r["category_id"] != banque)
+    assert other["is_primary"] == 0
+
+
+def test_reclassify_document_leaves_single_current_primary_and_history_untouched(conn, seed):
+    """TU-128 (T8.6): reclassify_document sur un document en multi-primaires (état legacy) ->
+    une seule ligne courante, primaire ; les lignes historiques (valid_to) gardent leur is_primary."""
+    from personaldocagent.classification import reclassify_document
+
+    load_tree(conn, seed)
+    d1 = _doc(conn, "a.pdf")
+    rel = _classify(conn, d1, "Relevés de compte", is_primary=1)
+    fin = _classify(conn, d1, "Finances", is_primary=1, date="2026-01-02")
+    conn.execute(
+        "UPDATE document_category SET valid_to = '2025-12-01' WHERE doc_id = ? AND category_id = ? AND classification_date = '2026-01-01'",
+        (d1, rel),
+    )
+    conn.execute(
+        "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
+        " VALUES (?, ?, 1, '2025-11-01', '2025-12-01')",
+        (d1, rel),
+    )
+    conn.commit()
+    banque = conn.execute("SELECT category_id FROM category WHERE label = 'Banque'").fetchone()[0]
+    report = reclassify_document(conn, d1, banque, now="2026-06-01T00:00:00+00:00")
+    assert report["moved"] == 1
+    current = conn.execute(
+        "SELECT category_id, is_primary FROM document_category WHERE doc_id = ? AND valid_to IS NULL",
+        (d1,),
+    ).fetchall()
+    assert len(current) == 1 and current[0]["category_id"] == banque and current[0]["is_primary"] == 1
+    hist = conn.execute(
+        "SELECT is_primary FROM document_category WHERE doc_id = ? AND valid_to IS NOT NULL AND classification_date = '2025-11-01'",
+        (d1,),
+    ).fetchone()
+    assert hist["is_primary"] == 1
+    assert report["from"] == [fin]

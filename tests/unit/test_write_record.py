@@ -148,3 +148,23 @@ def test_write_record_writes_document_agents(conn):
         "SELECT role, value FROM document_agent WHERE doc_id = ? ORDER BY role", (doc_id,)
     ).fetchall()
     assert [(r["role"], r["value"]) for r in rows] == [("destinataire", "Moi"), ("tiers", "Notaire X")]
+
+
+def test_write_record_demotes_previous_current_primary(conn):
+    """TU-129 (T8.6): ré-analyse dans une autre catégorie -> l'ancien primaire courant est
+    rétrogradé (is_primary=0, reste courant), la nouvelle ligne est l'unique primaire courant."""
+    conn.execute("INSERT INTO category (label, depth, active) VALUES ('Factures', 2, 1)")
+    conn.execute("INSERT INTO category (label, depth, active) VALUES ('Banque', 2, 1)")
+    conn.commit()
+    doc_id = _doc(conn)
+    write_record(conn, doc_id, _record(category_id=1))
+    write_record(conn, doc_id, _record(category_id=2))
+    rows = conn.execute(
+        "SELECT category_id, is_primary, valid_to FROM document_category WHERE doc_id = ? AND valid_to IS NULL",
+        (doc_id,),
+    ).fetchall()
+    assert len(rows) == 2
+    primaries = [r for r in rows if r["is_primary"] == 1]
+    assert len(primaries) == 1 and primaries[0]["category_id"] == 2
+    other = next(r for r in rows if r["category_id"] == 1)
+    assert other["is_primary"] == 0

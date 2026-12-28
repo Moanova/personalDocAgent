@@ -123,8 +123,20 @@ def _close_current_row(conn: sqlite3.Connection, doc_id: int, category_id: int, 
     )
 
 
+def _demote_current_primaries(conn: sqlite3.Connection, doc_id: int) -> None:
+    """T8.6: demote every current primary classification of the document (is_primary=0, valid_to
+    IS NULL), so that at most one current row stays primary. Historical rows are untouched."""
+    conn.execute(
+        "UPDATE document_category SET is_primary = 0 WHERE doc_id = ? AND is_primary = 1 AND valid_to IS NULL",
+        (doc_id,),
+    )
+
+
 def _insert_current_row(conn: sqlite3.Connection, doc_id: int, category_id: int, is_primary: int, now: str) -> None:
-    """Insert a new current classification row (valid_to NULL, classification_date=now)."""
+    """Insert a new current classification row (valid_to NULL, classification_date=now).
+    A primary insert first demotes the other current primaries of the document (T8.6 unicity)."""
+    if is_primary:
+        _demote_current_primaries(conn, doc_id)
     conn.execute(
         "INSERT INTO document_category (doc_id, category_id, is_primary, classification_date, valid_to)"
         " VALUES (?, ?, ?, ?, NULL)",

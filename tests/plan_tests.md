@@ -264,3 +264,15 @@ Les tests de l'EPIC E1 (49 tests) ont été écrits avant ce plan et ne portent 
 | ID | Tâche | Description | Fichier de test |
 |---|---|---|---|
 | TI-15 | T8.5 | CLI `reclassify-document --doc-id --to` bout en bout : déplacement + historique conservé + rapport, idempotence (2e run = no-op), label/doc_id inconnu → exit 1 | `tests/integration/test_cli_reclassify_document.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-127 | T8.6 | `reclassify` déplace une ligne primaire → autres primaires courants du document rétrogradés (`is_primary=0`), un seul primaire courant | `tests/unit/test_classification.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-128 | T8.6 | `reclassify_document` sur multi-primaires legacy → une seule ligne courante primaire ; lignes historiques (`valid_to`) inchangées | `tests/unit/test_classification.py` |
+
+| ID | Tâche | Description | Fichier de test |
+|---|---|---|---|
+| TU-129 | T8.6 | `write_record` ré-analyse dans une autre catégorie → ancien primaire courant rétrogradé (reste courant), nouvelle ligne = unique primaire | `tests/unit/test_write_record.py` |
